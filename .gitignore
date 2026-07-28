@@ -1,0 +1,57 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+client_secret*.json
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend tooling
+node_modules/
+dist/
+build/
+
+# Runtime state
+backend/data/
+data/
+logs/
+*.log
+nohup.out
+tmp/
+cache/
+
+# Databases and customer exports
+*.db
+*.sqlite
+*.sqlite3
+*.csv
+*.xlsx
+frontend/whatsapp/exports/*
+!frontend/whatsapp/exports/.gitkeep
+
+# Editor and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Historical patches and server backups
+_archive/
+_cleanup_quarantine/
+_backup*/
+*.bak
+*.bak_*
+*.fixbak*
+*.qtybak*

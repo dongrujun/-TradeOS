@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp 工作台 · 铲子 TradeOS</title>
+  <link rel="stylesheet" href="./whatsapp.css?v=wa-home-20260601" />
+
+  <link rel="icon" href="../assets/tradeos/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/tradeos/tradeos-core.css?v=20260728.3" />
+  <link rel="stylesheet" href="../assets/tradeos/tradeos-whatsapp.css?v=20260728.3" />
+</head>
+<body class="tradeos-ui" data-tradeos-page="whatsapp" data-tradeos-shell="always">
+  <div class="wa-page">
+    <header class="wa-hero">
+      <div>
+        <div class="wa-kicker">铲子 TradeOS</div>
+        <h1>WhatsApp 工作台</h1>
+        <p>
+          集中管理 WhatsApp 客户名单、会话与后续跟进。
+        </p>
+      </div>
+
+      <div class="wa-hero-actions">
+        <a class="wa-btn wa-btn--primary" href="./chat.html">进入聊天中心</a>
+        <a class="wa-btn wa-btn--dark" href="/index.html">返回客户发现</a>
+      </div>
+    </header>
+
+    <section class="wa-status">
+      <div class="wa-status-card">
+        <span>当前登录</span>
+        <strong id="currentUserText">正在校验...</strong>
+      </div>
+      <div class="wa-status-card">
+        <span>API 状态</span>
+        <strong id="apiStatusText">检测中...</strong>
+      </div>
+      <div class="wa-status-card">
+        <span>会话数量</span>
+        <strong id="conversationCountText">-</strong>
+      </div>
+    </section>
+
+    <section class="wa-grid">
+      <a class="wa-module wa-module--active" href="./chat.html">
+        <div class="wa-module-icon">💬</div>
+        <div>
+          <h2>聊天中心</h2>
+          <p>查看客户回复、人工回复、后续接入 AI 生成回复。</p>
+        </div>
+      </a>
+
+      <a class="wa-module wa-module--active" href="./outreach.html">
+        <div class="wa-module-icon">📣</div>
+        <div>
+          <h2>客户触达</h2>
+          <p>从客户池筛选 WhatsApp 客户，生成触达任务。</p>
+        </div>
+      </a>
+
+      <div class="wa-module" aria-disabled="true">
+        <div class="wa-module-icon">🔗</div>
+        <div>
+          <h2>账号绑定</h2>
+          <p>管理员 API 已保留，管理界面将在后续版本开放。</p>
+        </div>
+      </div>
+
+      <div class="wa-module" aria-disabled="true">
+        <div class="wa-module-icon">🤖</div>
+        <div>
+          <h2>AI 回复规则</h2>
+          <p>回复规则将统一读取企业大脑，管理界面将在后续版本开放。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wa-flow">
+      <h2>当前链路</h2>
+      <div class="flow-line">
+        <div>客户池</div>
+        <span>→</span>
+        <div>WhatsApp 触达</div>
+        <span>→</span>
+        <div>客户回复</div>
+        <span>→</span>
+        <div>聊天中心</div>
+        <span>→</span>
+        <div>人工 / AI 回复</div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./auth.js?v=wa-auth-20260601"></script>
+  <script>
+    checkLoginOrRedirect().then(async function(ok) {
+      if (!ok) return;
+
+      const user = window.__WA_CURRENT_USER__ || getCurrentUser();
+      const userText = document.getElementById("currentUserText");
+      if (userText) {
+        userText.textContent = user ? ((user.display_name || user.username || "已登录") + "｜ID " + user.id) : "未登录";
+      }
+
+      try {
+        const ping = await waAuthFetch("/api/whatsapp/ping");
+        const pingData = await ping.json();
+        document.getElementById("apiStatusText").textContent = pingData.success ? "正常" : "异常";
+      } catch (e) {
+        document.getElementById("apiStatusText").textContent = "异常";
+      }
+
+      try {
+        const res = await waAuthFetch("/api/whatsapp/conversations");
+        const data = await res.json();
+        document.getElementById("conversationCountText").textContent = (data.items || []).length + " 个";
+      } catch (e) {
+        document.getElementById("conversationCountText").textContent = "-";
+      }
+    });
+  </script>
+  <script src="../assets/tradeos/tradeos-shell.js?v=20260728.3"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+[
+  {
+    "key": "rule_first_touch_high_value_buyer",
+    "rule_name": "高潜海外买家首触达",
+    "scene_key": "first_touch",
+    "match_type": "all",
+    "match_tags": ["high_value", "has_website"],
+    "exclude_tags": [],
+    "identity_key": "export_sales_representative",
+    "template_key": "tpl_first_touch_high_value_buyer",
+    "knowledge_key": "kb_export_product_outreach",
+    "task_priority": 1,
+    "sort_order": 1,
+    "status": "active"
+  },
+  {
+    "key": "rule_first_touch_buyer",
+    "rule_name": "海外买家首触达",
+    "scene_key": "first_touch",
+    "match_type": "any",
+    "match_tags": ["has_website", "has_industry"],
+    "exclude_tags": [],
+    "identity_key": "export_sales_representative",
+    "template_key": "tpl_first_touch_buyer",
+    "knowledge_key": "kb_export_product_outreach",
+    "task_priority": 3,
+    "sort_order": 10,
+    "status": "active"
+  },
+  {
+    "key": "rule_first_touch_default",
+    "rule_name": "默认海外客户首触达",
+    "scene_key": "first_touch",
+    "match_type": "any",
+    "match_tags": [],
+    "exclude_tags": [],
+    "identity_key": "export_sales_representative",
+    "template_key": "tpl_first_touch_default",
+    "knowledge_key": "kb_export_product_outreach",
+    "task_priority": 9,
+    "sort_order": 99,
+    "status": "active"
+  }
+]

@@ -1,0 +1,16 @@
+[Unit]
+Description=Chanzi TradeOS FastAPI
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=tradeos
+Group=tradeos
+WorkingDirectory=/opt/chanzi-tradeos/backend
+EnvironmentFile=/opt/chanzi-tradeos/backend/.env
+ExecStart=/opt/chanzi-tradeos/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8010
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

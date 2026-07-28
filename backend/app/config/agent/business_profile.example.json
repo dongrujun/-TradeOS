@@ -1,0 +1,40 @@
+{
+  "profile_status": "needs_configuration",
+  "company_name": "请填写公司名称",
+  "brand_name": "",
+  "website": "",
+  "country": "China",
+  "company_intro": "",
+  "products": [
+    {
+      "name": "请填写主营产品",
+      "aliases": [],
+      "applications": [],
+      "strengths": []
+    }
+  ],
+  "company_strengths": [],
+  "certifications": [],
+  "proof_points": [],
+  "target_markets": [],
+  "preferred_buyer_types": [
+    "distributor",
+    "importer",
+    "wholesaler",
+    "end-user manufacturer"
+  ],
+  "excluded_company_types": [
+    "competitor",
+    "directory",
+    "marketplace",
+    "recruitment website"
+  ],
+  "default_email_language": "English",
+  "sender": {
+    "name": "请填写发件人姓名",
+    "title": "International Sales",
+    "email": "",
+    "whatsapp": "",
+    "phone": ""
+  }
+}

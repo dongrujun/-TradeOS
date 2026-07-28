@@ -1,0 +1,266 @@
+/* Entry and authentication */
+body.tradeos-ui .entry-screen,
+body.tradeos-ui .login-screen {
+  min-height: 100vh !important;
+  padding: 24px !important;
+  background:
+    radial-gradient(circle at 70% 20%, rgba(241,101,47,.13), transparent 32%),
+    linear-gradient(145deg, #f7f6f2 0%, #ecebe5 100%) !important;
+}
+body.tradeos-ui .entry-screen { display: grid !important; place-items: center !important; }
+body.tradeos-ui .entry-screen__bg { display: none !important; }
+body.tradeos-ui .entry-screen__content {
+  width: min(760px, 100%) !important;
+  padding: 72px 64px !important;
+  border: 1px solid rgba(255,255,255,.8) !important;
+  border-radius: 32px !important;
+  background: rgba(255,255,255,.76) !important;
+  box-shadow: 0 36px 100px rgba(23,23,20,.11) !important;
+  text-align: left !important;
+  backdrop-filter: blur(24px);
+}
+body.tradeos-ui .entry-screen__badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  min-height: 28px !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--to-line) !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: var(--to-accent) !important;
+  font-size: 10px !important;
+  font-weight: 760 !important;
+  letter-spacing: .14em !important;
+}
+body.tradeos-ui .entry-screen__title {
+  max-width: 620px !important;
+  margin: 26px 0 0 !important;
+  font: 740 clamp(42px, 7vw, 72px)/.98 var(--to-font-display) !important;
+  letter-spacing: -.065em !important;
+  color: var(--to-text) !important;
+}
+body.tradeos-ui .entry-screen__subtitle {
+  max-width: 560px !important;
+  margin: 24px 0 0 !important;
+  color: var(--to-text-2) !important;
+  font-size: 17px !important;
+  line-height: 1.75 !important;
+}
+body.tradeos-ui .entry-screen__actions { justify-content: flex-start !important; margin-top: 36px !important; gap: 10px !important; }
+body.tradeos-ui .entry-screen__btn { min-height: 48px !important; padding: 0 22px !important; border-radius: 12px !important; font-weight: 680 !important; }
+body.tradeos-ui .entry-screen__btn--primary { background: var(--to-accent) !important; color: #fff !important; box-shadow: 0 10px 26px rgba(241,101,47,.22) !important; }
+body.tradeos-ui .entry-screen__btn--primary:hover { background: var(--to-accent-hover) !important; }
+body.tradeos-ui .entry-screen__btn--ghost { border: 1px solid var(--to-line-strong) !important; background: #fff !important; color: var(--to-text) !important; }
+
+body.tradeos-ui .login-screen { display: grid !important; place-items: center !important; }
+body.tradeos-ui .login-card {
+  width: min(440px, 100%) !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(255,255,255,.9) !important;
+  border-radius: 26px !important;
+  background: rgba(255,255,255,.9) !important;
+  box-shadow: 0 32px 90px rgba(23,23,20,.13) !important;
+  backdrop-filter: blur(22px);
+}
+body.tradeos-ui .login-card__head { align-items: center !important; gap: 14px !important; padding: 30px 30px 20px !important; border-bottom: 0 !important; background: transparent !important; }
+body.tradeos-ui .login-card__logo { width: 44px !important; height: 44px !important; border-radius: 13px !important; background: var(--to-accent) !important; color: #fff !important; box-shadow: 0 8px 22px rgba(241,101,47,.22) !important; font-size: 0 !important; }
+body.tradeos-ui .login-card__logo::after { content: "铲"; font-size: 16px; font-weight: 760; }
+body.tradeos-ui .login-card__title { margin: 0 !important; color: var(--to-text) !important; font-size: 20px !important; font-weight: 730 !important; letter-spacing: -.03em !important; }
+body.tradeos-ui .login-card__desc { margin: 5px 0 0 !important; color: var(--to-text-3) !important; font-size: 12px !important; }
+body.tradeos-ui .login-card__body { padding: 8px 30px 30px !important; }
+body.tradeos-ui .login-field { margin-top: 16px !important; }
+body.tradeos-ui .login-field__label { display: block !important; margin-bottom: 7px !important; color: var(--to-text-2) !important; font-size: 11px !important; font-weight: 680 !important; }
+body.tradeos-ui .login-field__input { width: 100% !important; min-height: 46px !important; padding: 0 13px !important; }
+body.tradeos-ui .login-tips { display: none !important; }
+body.tradeos-ui .login-error { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--to-danger-soft); color: var(--to-danger); font-size: 11px; line-height: 1.5; }
+body.tradeos-ui .login-card__actions { margin-top: 22px !important; gap: 9px !important; }
+body.tradeos-ui .login-btn { min-height: 44px !important; padding: 0 18px !important; border-radius: 10px !important; }
+body.tradeos-ui .login-btn--primary { flex: 1 !important; background: var(--to-accent) !important; color: #fff !important; }
+body.tradeos-ui .login-btn--ghost { border: 1px solid var(--to-line) !important; background: #fff !important; color: var(--to-text-2) !important; }
+
+/* Workspace frame */
+body.tradeos-ui .workspace-shell { min-height: 100vh !important; background: var(--to-bg) !important; }
+body.tradeos-ui .workspace-topbar {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 800 !important;
+  min-height: var(--to-header) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 20px !important;
+  padding: 0 28px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--to-line) !important;
+  background: rgba(245,245,242,.9) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(18px);
+}
+body.tradeos-ui .workspace-topbar__left { min-width: 0 !important; }
+body.tradeos-ui .workspace-topbar__logo { display: none !important; }
+body.tradeos-ui .workspace-topbar__brand { gap: 0 !important; }
+body.tradeos-ui .workspace-topbar__title { margin: 0 !important; color: var(--to-text) !important; font: 720 19px/1.2 var(--to-font-display) !important; letter-spacing: -.035em !important; }
+body.tradeos-ui .workspace-topbar__desc { margin: 4px 0 0 !important; color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .workspace-topbar__center,
+body.tradeos-ui .workspace-topbar__tabs { display: none !important; }
+body.tradeos-ui .workspace-topbar__right { margin-left: auto !important; }
+body.tradeos-ui .workspace-mailbox-inline { display: inline-flex !important; align-items: center !important; gap: 8px !important; min-height: 38px !important; padding: 4px 5px 4px 12px !important; border: 1px solid var(--to-line) !important; border-radius: 12px !important; background: #fff !important; box-shadow: var(--to-shadow-xs) !important; }
+body.tradeos-ui .workspace-mailbox-inline__label { color: var(--to-text-3) !important; font-size: 10px !important; font-weight: 680 !important; }
+body.tradeos-ui .workspace-mailbox-inline__value { color: var(--to-text-2) !important; font-size: 10px !important; }
+body.tradeos-ui .workspace-mailbox-inline__btn { min-height: 28px !important; padding: 0 9px !important; border: 1px solid var(--to-line) !important; border-radius: 8px !important; background: var(--to-bg-subtle) !important; color: var(--to-text-2) !important; font-size: 10px !important; }
+body.tradeos-ui .workspace-mailbox-inline__btn--primary { border-color: var(--to-bg-strong) !important; background: var(--to-bg-strong) !important; color: #fff !important; }
+body.tradeos-ui .workspace-mailbox-notice { margin: 12px 28px 0 !important; padding: 11px 13px !important; border-radius: 10px !important; background: var(--to-success-soft) !important; color: var(--to-success) !important; font-size: 11px !important; }
+body.tradeos-ui .workspace-mailbox-notice.is-error { background: var(--to-danger-soft) !important; color: var(--to-danger) !important; }
+body.tradeos-ui .workspace-main { padding: 20px 28px 30px !important; }
+
+/* Discovery */
+body.tradeos-ui .agent-layout {
+  height: calc(100vh - var(--to-header) - 50px) !important;
+  min-height: 600px !important;
+  display: grid !important;
+  grid-template-columns: minmax(360px, .88fr) minmax(480px, 1.12fr) !important;
+  gap: 16px !important;
+}
+body.tradeos-ui .agent-panel,
+body.tradeos-ui .terminal-panel {
+  overflow: hidden !important;
+  border: 1px solid var(--to-line) !important;
+  border-radius: var(--to-radius-lg) !important;
+  box-shadow: var(--to-shadow-panel) !important;
+}
+body.tradeos-ui .agent-panel { display: flex !important; flex-direction: column !important; background: #fff !important; }
+body.tradeos-ui .agent-panel__header { display: flex !important; align-items: center !important; gap: 12px !important; padding: 18px 20px !important; border-bottom: 1px solid var(--to-line) !important; background: #fff !important; }
+body.tradeos-ui .agent-panel__avatar { width: 38px !important; height: 38px !important; display: grid !important; place-items: center !important; border-radius: 12px !important; background: var(--to-accent-soft) !important; color: var(--to-accent) !important; font-size: 0 !important; }
+body.tradeos-ui .agent-panel__avatar::after { content: "AI"; font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+body.tradeos-ui .agent-panel__title { margin: 0 !important; color: var(--to-text) !important; font-size: 14px !important; font-weight: 720 !important; }
+body.tradeos-ui .agent-panel__desc { margin: 4px 0 0 !important; color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .agent-panel__messages { flex: 1 !important; padding: 20px !important; background: #fbfbf9 !important; }
+body.tradeos-ui .chat-bubble-wrap { margin-bottom: 12px !important; }
+body.tradeos-ui .chat-bubble { max-width: 86% !important; padding: 11px 13px !important; border-radius: 14px !important; font-size: 12px !important; line-height: 1.65 !important; box-shadow: none !important; }
+body.tradeos-ui .chat-bubble--ai { border: 1px solid var(--to-line) !important; border-bottom-left-radius: 5px !important; background: #fff !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .chat-bubble--user { border-bottom-right-radius: 5px !important; background: var(--to-bg-strong) !important; color: #fff !important; }
+body.tradeos-ui .agent-panel__inputbar { display: grid !important; grid-template-columns: minmax(0,1fr) auto !important; gap: 8px !important; padding: 14px !important; border-top: 1px solid var(--to-line) !important; background: #fff !important; }
+body.tradeos-ui .agent-panel__input { min-height: 44px !important; padding: 0 13px !important; }
+body.tradeos-ui .agent-panel__send { min-height: 44px !important; padding: 0 16px !important; border-radius: 10px !important; background: var(--to-accent) !important; color: #fff !important; font-size: 11px !important; font-weight: 680 !important; }
+body.tradeos-ui .agent-panel__send--ghost { grid-column: 1 / -1 !important; min-height: 34px !important; border: 1px solid var(--to-line) !important; background: #fff !important; color: var(--to-danger) !important; }
+
+body.tradeos-ui .terminal-panel { display: flex !important; flex-direction: column !important; background: #1b1b18 !important; color: #fff !important; }
+body.tradeos-ui .terminal-panel__topbar { min-height: 46px !important; display: flex !important; align-items: center !important; gap: 12px !important; padding: 0 16px !important; border-bottom: 1px solid rgba(255,255,255,.08) !important; background: #20201d !important; }
+body.tradeos-ui .terminal-panel__lights { display: none !important; }
+body.tradeos-ui .terminal-panel__label { color: rgba(255,255,255,.5) !important; font-size: 9px !important; font-weight: 760 !important; letter-spacing: .14em !important; }
+body.tradeos-ui .terminal-task-summary { display: grid !important; grid-template-columns: repeat(5,minmax(0,1fr)) !important; gap: 8px !important; padding: 14px 14px 0 !important; }
+body.tradeos-ui .terminal-task-summary__card { padding: 10px !important; border: 1px solid rgba(255,255,255,.08) !important; border-radius: 10px !important; background: rgba(255,255,255,.035) !important; }
+body.tradeos-ui .terminal-task-summary__label { color: rgba(255,255,255,.42) !important; font-size: 9px !important; }
+body.tradeos-ui .terminal-task-summary__value { margin-top: 4px !important; color: #fff !important; font-size: 18px !important; font-weight: 720 !important; }
+body.tradeos-ui .terminal-panel__body { flex: 1 !important; padding: 14px !important; background: transparent !important; }
+body.tradeos-ui .terminal-log { grid-template-columns: 56px 1fr !important; padding: 7px 8px !important; border-radius: 8px !important; font-family: "SFMono-Regular", Consolas, monospace !important; font-size: 10px !important; }
+body.tradeos-ui .terminal-log:hover { background: rgba(255,255,255,.035) !important; }
+body.tradeos-ui .terminal-log__time { color: rgba(255,255,255,.28) !important; }
+body.tradeos-ui .terminal-log__text { color: rgba(255,255,255,.72) !important; }
+body.tradeos-ui .terminal-log--ok .terminal-log__text { color: #8de2b9 !important; }
+body.tradeos-ui .terminal-panel__footer { padding: 14px !important; border-top: 1px solid rgba(255,255,255,.08) !important; }
+body.tradeos-ui .terminal-progress-track { height: 5px !important; border-radius: 999px !important; background: rgba(255,255,255,.08) !important; }
+body.tradeos-ui .terminal-progress-bar { background: var(--to-accent) !important; }
+
+/* Customer asset workspace */
+body.tradeos-ui .dashboard-layout { display: grid !important; grid-template-columns: 220px minmax(0,1fr) !important; gap: 16px !important; min-height: calc(100vh - var(--to-header) - 50px) !important; }
+body.tradeos-ui .folder-panel { overflow: hidden !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius-lg) !important; background: #fff !important; box-shadow: var(--to-shadow-panel) !important; }
+body.tradeos-ui .folder-panel__header { padding: 18px !important; border-bottom: 1px solid var(--to-line) !important; }
+body.tradeos-ui .folder-panel__title { color: var(--to-text) !important; font-size: 14px !important; font-weight: 720 !important; }
+body.tradeos-ui .folder-panel__sub { color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .folder-panel__summary { gap: 8px !important; padding: 12px !important; }
+body.tradeos-ui .folder-summary-card { border: 1px solid var(--to-line) !important; border-radius: 10px !important; background: var(--to-bg-subtle) !important; }
+body.tradeos-ui .folder-panel__list { padding: 8px !important; }
+body.tradeos-ui .folder-item { min-height: 50px !important; padding: 8px 9px !important; border-radius: 10px !important; }
+body.tradeos-ui .folder-item:hover { background: var(--to-bg-subtle) !important; }
+body.tradeos-ui .folder-item.is-active { background: var(--to-accent-soft) !important; color: var(--to-accent-ink) !important; }
+body.tradeos-ui .folder-item__icon { font-size: 0 !important; }
+body.tradeos-ui .folder-item__icon::after { content: "•"; font-size: 18px; color: var(--to-accent); }
+body.tradeos-ui .dashboard-main { min-width: 0 !important; display: flex !important; flex-direction: column !important; gap: 12px !important; }
+body.tradeos-ui .dashboard-task-overview,
+body.tradeos-ui .dashboard-running-tasks,
+body.tradeos-ui .dashboard-toolbar { border: 1px solid var(--to-line) !important; border-radius: var(--to-radius) !important; background: #fff !important; box-shadow: var(--to-shadow-xs) !important; }
+body.tradeos-ui .dashboard-task-overview { padding: 14px !important; }
+body.tradeos-ui .dashboard-task-overview__cards { grid-template-columns: repeat(5,minmax(0,1fr)) !important; gap: 8px !important; }
+body.tradeos-ui .dashboard-task-card { padding: 11px !important; border: 1px solid var(--to-line) !important; border-radius: 10px !important; background: var(--to-bg-subtle) !important; }
+body.tradeos-ui .dashboard-task-card__label { color: var(--to-text-3) !important; font-size: 9px !important; }
+body.tradeos-ui .dashboard-task-card__value { color: var(--to-text) !important; font-size: 18px !important; }
+body.tradeos-ui .dashboard-toolbar { padding: 13px !important; }
+body.tradeos-ui .dashboard-toolbar__top { align-items: center !important; gap: 12px !important; }
+body.tradeos-ui .dashboard-toolbar__summary-value { color: var(--to-text) !important; }
+body.tradeos-ui .dashboard-toolbar__summary-sub { color: var(--to-text-3) !important; }
+body.tradeos-ui .dashboard-toolbar__filters--grid { gap: 8px !important; }
+body.tradeos-ui .toolbar-search,
+body.tradeos-ui .toolbar-select { min-height: 38px !important; padding: 0 10px !important; }
+body.tradeos-ui .toolbar-btn { min-height: 36px !important; padding: 0 12px !important; border: 1px solid var(--to-line) !important; border-radius: 9px !important; background: #fff !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .toolbar-btn--primary { border-color: var(--to-accent) !important; background: var(--to-accent) !important; color: #fff !important; }
+
+body.tradeos-ui .customer-stream--header { min-height: 44px !important; border: 1px solid var(--to-line) !important; border-radius: 12px 12px 0 0 !important; background: #f2f1ed !important; color: var(--to-text-3) !important; }
+body.tradeos-ui .customer-stream-body { overflow: auto !important; border: 1px solid var(--to-line) !important; border-top: 0 !important; border-radius: 0 0 12px 12px !important; background: #fff !important; }
+body.tradeos-ui .customer-stream--row { min-height: 118px !important; border-bottom: 1px solid var(--to-line) !important; background: #fff !important; transition: background .15s ease !important; }
+body.tradeos-ui .customer-stream--row:hover { background: #faf9f6 !important; }
+body.tradeos-ui .customer-company { color: var(--to-text) !important; font-size: 12px !important; font-weight: 720 !important; }
+body.tradeos-ui .industry-tag,
+body.tradeos-ui .product-tag,
+body.tradeos-ui .metric-chip { border: 0 !important; border-radius: 999px !important; background: #f0efeb !important; color: var(--to-text-2) !important; font-size: 9px !important; }
+body.tradeos-ui .metric-chip.is-active { background: var(--to-success-soft) !important; color: var(--to-success) !important; }
+body.tradeos-ui .metric-score__value { color: var(--to-accent) !important; }
+body.tradeos-ui .row-action-btn { min-height: 29px !important; padding: 0 9px !important; border: 1px solid var(--to-line) !important; border-radius: 8px !important; background: #fff !important; color: var(--to-text-2) !important; font-size: 9px !important; }
+body.tradeos-ui .row-action-btn--primary { border-color: var(--to-accent) !important; background: var(--to-accent) !important; color: #fff !important; }
+body.tradeos-ui .row-action-btn--danger { border-color: transparent !important; background: var(--to-danger-soft) !important; color: var(--to-danger) !important; }
+
+body.tradeos-ui .drawer-backdrop { background: rgba(23,23,20,.38) !important; backdrop-filter: blur(3px); }
+body.tradeos-ui .customer-drawer { border-left: 1px solid var(--to-line) !important; background: var(--to-bg) !important; box-shadow: -24px 0 70px rgba(23,23,20,.14) !important; }
+body.tradeos-ui .customer-drawer__header { padding: 22px 24px !important; border-bottom: 1px solid var(--to-line) !important; background: #fff !important; }
+body.tradeos-ui .customer-drawer__eyebrow { color: var(--to-accent) !important; }
+body.tradeos-ui .customer-drawer__title { color: var(--to-text) !important; font-size: 22px !important; letter-spacing: -.04em !important; }
+body.tradeos-ui .customer-drawer__body { padding: 18px 24px !important; }
+body.tradeos-ui .drawer-section { margin-bottom: 12px !important; padding: 16px !important; border: 1px solid var(--to-line) !important; border-radius: 13px !important; background: #fff !important; box-shadow: none !important; }
+body.tradeos-ui .drawer-section__title { color: var(--to-text) !important; font-size: 12px !important; }
+body.tradeos-ui .drawer-btn { min-height: 36px !important; border-radius: 9px !important; }
+body.tradeos-ui .drawer-btn--primary { background: var(--to-accent) !important; color: #fff !important; }
+
+@media (max-width: 1250px) {
+  body.tradeos-ui .agent-layout { grid-template-columns: 1fr !important; height: auto !important; min-height: 0 !important; }
+  body.tradeos-ui .agent-panel { min-height: 560px !important; }
+  body.tradeos-ui .terminal-panel { min-height: 520px !important; }
+  body.tradeos-ui .dashboard-layout { grid-template-columns: 1fr !important; }
+  body.tradeos-ui .folder-panel { max-height: 240px !important; }
+}
+
+@media (max-width: 860px) {
+  body.tradeos-ui .workspace-topbar { top: 58px !important; min-height: 64px !important; padding: 0 18px !important; }
+  body.tradeos-ui .workspace-mailbox-inline__label,
+  body.tradeos-ui .workspace-mailbox-inline__value { display: none !important; }
+  body.tradeos-ui .workspace-main { padding: 14px 14px 24px !important; }
+  body.tradeos-ui .agent-layout { gap: 12px !important; }
+  body.tradeos-ui .terminal-task-summary { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+  body.tradeos-ui .customer-stream--header { display: none !important; }
+  body.tradeos-ui .customer-stream-body { border-top: 1px solid var(--to-line) !important; border-radius: 12px !important; }
+  body.tradeos-ui .customer-stream--row { min-width: 940px !important; }
+}
+
+@media (max-width: 620px) {
+  body.tradeos-ui .entry-screen__content { padding: 48px 28px !important; border-radius: 24px !important; }
+  body.tradeos-ui .entry-screen__title { font-size: 44px !important; }
+  body.tradeos-ui .entry-screen__subtitle { font-size: 14px !important; }
+  body.tradeos-ui .entry-screen__actions { display: grid !important; }
+  body.tradeos-ui .login-card__head { padding: 26px 22px 18px !important; }
+  body.tradeos-ui .login-card__body { padding: 6px 22px 24px !important; }
+  body.tradeos-ui .workspace-topbar__desc { display: none !important; }
+  body.tradeos-ui .terminal-task-summary { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+}
+body.tradeos-ui .login-field { position: relative !important; }
+body.tradeos-ui .login-field__toggle { position: absolute; right: 8px; bottom: 7px; min-height: 32px !important; padding: 0 9px !important; border-radius: 8px !important; background: transparent !important; color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .login-field__toggle:hover { background: var(--to-bg-subtle) !important; color: var(--to-text) !important; transform: none !important; }
+body.tradeos-shell-visible > #app {
+  margin-left: var(--to-sidebar) !important;
+  width: auto !important;
+}
+@media (max-width: 860px) {
+  body.tradeos-shell-visible > #app {
+    margin-left: 0 !important;
+    width: 100% !important;
+    padding-top: 58px !important;
+  }
+}

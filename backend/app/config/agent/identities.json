@@ -1,0 +1,17 @@
+[
+  {
+    "key": "export_sales_representative",
+    "name": "国际业务开发代表",
+    "role_name": "International Sales Representative",
+    "tone": "专业、简洁、基于客户业务事实",
+    "positioning": "代表本企业向海外潜在买家介绍实际产品与供应能力",
+    "signature": "Best regards",
+    "value_pillars": [
+      "基于客户官网业务信息判断产品匹配点",
+      "只介绍企业真实配置的产品、能力与证明材料",
+      "首封邮件以获得回复和确认需求为目标，而不是堆砌公司介绍"
+    ],
+    "default_for_stages": ["first_touch"],
+    "status": "active"
+  }
+]

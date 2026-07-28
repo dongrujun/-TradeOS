@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>团队协作 · 铲子 TradeOS</title>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+  <link rel="stylesheet" href="./assets/css/base.css" />
+  <link rel="stylesheet" href="./assets/css/topbar.css" />
+  <link rel="stylesheet" href="./assets/pages/team-dashboard/team-dashboard.css?v=20260512-contribution-rank" />
+
+<script>
+(function strictTeamDashboardAdminGuard() {
+  try {
+    var raw = localStorage.getItem("tradeos_session_v1");
+    var session = raw ? JSON.parse(raw) : null;
+    var role = String(session && session.currentUser && session.currentUser.role || "").toLowerCase();
+
+    if (role !== "admin") {
+      alert("当前账号没有团队看板权限，请使用管理员账号登录。");
+      window.location.href = "index.html?stage=workspace";
+    }
+  } catch (e) {
+    window.location.href = "index.html?stage=login";
+  }
+})();
+</script>
+
+
+  <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20260728.3" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-pages.css?v=20260728.3" />
+</head>
+
+<body class="tradeos-ui" data-tradeos-page="team" data-tradeos-shell="always">
+  <div id="teamApp" class="team-page">
+    <main class="team-shell">
+      <section class="team-hero">
+        <div>
+          
+          <h1 class="team-hero__title">团队协作</h1>
+          <p class="team-hero__desc">
+            按真实客户开发动作查看团队执行情况、客户归属和贡献度。
+          </p>
+        </div>
+
+        <div class="team-actions">
+          <button class="team-btn team-btn--ghost" @click="goWorkspace">返回工作台</button>
+          <button class="team-btn team-btn--ghost" @click="goDashboard">数据看板</button>
+          <button class="team-btn" @click="fetchPerformance">刷新排名</button>
+        </div>
+      </section>
+
+      <section class="team-rule-card">
+        <div class="team-rule-card__title">贡献分规则</div>
+        <div class="team-rule-list">
+          <span>打电话 × 3</span>
+          <span>下找客户任务 × 2</span>
+          <span>分配线索 × 4</span>
+          <span>开发信不计分</span>
+          <span>WhatsApp 不计分</span>
+        </div>
+      </section>
+
+      <section class="team-filter-card">
+        <div class="team-field">
+          <label>开始日期</label>
+          <input class="team-input" type="date" v-model="state.dateFrom" />
+        </div>
+
+        <div class="team-field">
+          <label>结束日期</label>
+          <input class="team-input" type="date" v-model="state.dateTo" />
+        </div>
+
+        <button class="team-btn" @click="fetchPerformance">筛选</button>
+        <button class="team-btn team-btn--ghost" @click="state.dateFrom='';state.dateTo='';fetchPerformance()">全部</button>
+      </section>
+
+      <section class="team-kpi-grid">
+        <div class="team-kpi team-kpi--strong">
+          <span>团队总贡献分</span>
+          <strong>{{ formatNumber(totals.contribution_score) }}</strong>
+        </div>
+        <div class="team-kpi">
+          <span>贡献冠军</span>
+          <strong class="team-kpi__name">{{ topUser ? topUser.user_name || topUser.username : '暂无' }}</strong>
+        </div>
+        <div class="team-kpi">
+          <span>人均贡献分</span>
+          <strong>{{ formatNumber(avgContributionScore) }}</strong>
+        </div>
+        <div class="team-kpi">
+          <span>电话动作</span>
+          <strong>{{ formatNumber(totals.phone_call_count) }}</strong>
+        </div>
+        <div class="team-kpi">
+          <span>WhatsApp 动作</span>
+          <strong>{{ formatNumber(totals.wechat_added_count) }}</strong>
+        </div>
+        <div class="team-kpi">
+          <span>找客户任务</span>
+          <strong>{{ formatNumber(totals.discovery_task_count) }}</strong>
+        </div>
+      </section>
+
+      <section class="team-table-card">
+        <div class="team-table-head">
+          <div>
+            <div class="team-table-title">贡献度排行榜</div>
+            <div class="team-table-sub">
+              排名按贡献分降序；同分时优先看WhatsApp 数、电话数、下任务数。
+            </div>
+          </div>
+          <div v-if="state.loading" class="team-table-sub">加载中...</div>
+        </div>
+
+        <div v-if="state.errorMessage" class="team-empty">
+          {{ state.errorMessage }}
+        </div>
+
+        <div v-else-if="!rankedUsers.length && !state.loading" class="team-empty">
+          暂无团队成员数据
+        </div>
+
+        <div v-else class="team-table-wrap">
+          <table class="team-table">
+            <thead>
+              <tr>
+                <th>排名</th>
+                <th>成员</th>
+                <th>贡献分</th>
+                <th>贡献等级</th>
+                <th>角色</th>
+                <th>电话</th>
+                <th>WhatsApp</th>
+                <th>找客户任务</th>
+                <th>开发信草稿</th>
+                <th>已发送</th>
+                <th>分配动作</th>
+                <th>当前客户</th>
+                <th>转入</th>
+                <th>转出</th>
+                <th>释放</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="user in rankedUsers" :key="`${user.user_id}-${user.username}`">
+                <td>
+                  <span :class="rankClass(user.rank)">#{{ user.rank }}</span>
+                </td>
+                <td>
+                  <div class="team-user">
+                    <div class="team-avatar">{{ (user.user_name || user.username || '?').slice(0, 1) }}</div>
+                    <div>
+                      <div class="team-user-name">{{ user.user_name || user.username || '未知用户' }}</div>
+                      <div class="team-user-meta">@{{ user.username || '-' }} · ID {{ user.user_id }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <strong class="team-score">{{ formatNumber(user.contribution_score) }}</strong>
+                </td>
+                <td>
+                  <span class="team-level">{{ contributionLevel(user) }}</span>
+                </td>
+                <td>
+                  <span :class="['team-badge', user.role === 'admin' ? 'team-badge--admin' : '']">
+                    {{ roleLabel(user.role) }}
+                  </span>
+                </td>
+                <td class="team-number">
+                  <button class="team-link-number" @click="openActionDetails(user, 'phone_call')">
+                    {{ formatNumber(user.phone_call_count) }}
+                  </button>
+                </td>
+                <td class="team-number">
+                  <button class="team-link-number" @click="openActionDetails(user, 'wechat_added')">
+                    {{ formatNumber(user.wechat_added_count) }}
+                  </button>
+                </td>
+                <td class="team-number">{{ formatNumber(user.discovery_task_count) }}</td>
+                <td class="team-number">{{ formatNumber(user.email_draft_count) }}</td>
+                <td class="team-number">{{ formatNumber(user.email_sent_count) }}</td>
+                <td class="team-number">{{ formatNumber(user.customer_assigned_count) }}</td>
+                <td class="team-number">{{ formatNumber(user.current_customer_count) }}</td>
+                <td class="team-number">{{ formatNumber(user.transferred_in_count) }}</td>
+                <td class="team-number">{{ formatNumber(user.transferred_out_count) }}</td>
+                <td class="team-number">{{ formatNumber(user.customer_released_count) }}</td>
+                <td>
+                  <div class="team-row-actions">
+                    <button class="team-btn team-btn--ghost team-btn--small" @click="resetUserPassword(user)">
+                      重置密码
+                    </button>
+                    <button
+                      v-if="user.role !== 'admin'"
+                      class="team-btn team-btn--danger team-btn--small"
+                      @click="deleteTeamUser(user)"
+                    >
+                      删除
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="team-user-card">
+        <div class="team-table-head" style="padding:0 0 16px;border-bottom:0;">
+          <div>
+            <div class="team-table-title">新增团队成员</div>
+            <div class="team-table-sub">创建员工账号后，可在右侧操作中随时重置密码。</div>
+          </div>
+        </div>
+
+        <div class="team-create-grid">
+          <div class="team-field">
+            <label>账号</label>
+            <input class="team-input" v-model="state.createForm.username" placeholder="例如 lisi" />
+          </div>
+
+          <div class="team-field">
+            <label>姓名</label>
+            <input class="team-input" v-model="state.createForm.display_name" placeholder="例如 李四" />
+          </div>
+
+          <div class="team-field">
+            <label>密码</label>
+            <input class="team-input" v-model="state.createForm.password" placeholder="默认 123456" />
+          </div>
+
+          <div class="team-field">
+            <label>角色</label>
+            <select class="team-select" v-model="state.createForm.role">
+              <option value="sales">销售</option>
+              <option value="manager">主管</option>
+              <option value="admin">管理员</option>
+            </select>
+          </div>
+
+          <div class="team-field">
+            <label>状态</label>
+            <select class="team-select" v-model="state.createForm.status">
+              <option value="active">启用</option>
+              <option value="disabled">停用</option>
+            </select>
+          </div>
+
+          <button class="team-btn" @click="createUser" :disabled="state.createLoading">
+            {{ state.createLoading ? '创建中...' : '创建用户' }}
+          </button>
+        </div>
+      </section>
+    
+      <div v-if="state.detailVisible" class="team-detail-mask" @click="closeActionDetails">
+        <div class="team-detail-modal" @click.stop>
+          <div class="team-detail-head">
+            <div>
+              <div class="team-detail-title">
+                {{ state.detailUser?.user_name || state.detailUser?.username || '员工' }} · {{ actionTypeLabel(state.detailActionType) }}
+              </div>
+              <div class="team-detail-sub">
+                共 {{ formatNumber(state.detailTotal) }} 条记录
+              </div>
+            </div>
+            <button class="team-detail-close" @click="closeActionDetails">✕</button>
+          </div>
+
+          <div v-if="state.detailLoading" class="team-empty">
+            正在加载明细...
+          </div>
+
+          <div v-else-if="!state.detailItems.length" class="team-empty">
+            暂无明细记录
+          </div>
+
+          <div v-else class="team-detail-list">
+            <div v-for="item in state.detailItems" :key="item.id" class="team-detail-item">
+              <div class="team-detail-item__main">
+                <div class="team-detail-company">
+                  {{ item.company_name || '未知客户' }}
+                </div>
+                <div class="team-detail-meta">
+                  客户ID {{ item.customer_id || '-' }}
+                  <span v-if="item.contact_name"> · {{ item.contact_name }}</span>
+                  <span v-if="item.industry"> · {{ item.industry }}</span>
+                </div>
+              </div>
+
+              <div class="team-detail-contact">
+                <div>电话：{{ item.phone || '暂无' }}</div>
+                <div>邮箱：{{ item.email || '暂无' }}</div>
+                <div v-if="item.website">官网：{{ item.website }}</div>
+              </div>
+
+              <div class="team-detail-note">
+                <div>结果：{{ item.action_result || '-' }}</div>
+                <div>备注：{{ item.remark || '-' }}</div>
+                <div>时间：{{ item.created_at || '-' }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="./assets/common/js/store.js?v=20260416-safe-5"></script>
+  <script src="./assets/common/js/auth-fetch.js?v=20260514-user-identity-fix"></script>
+  <script src="./assets/pages/team-dashboard/team-dashboard.js?v=20260514-action-details"></script>
+  <script src="./assets/tradeos/tradeos-shell.js?v=20260728.3"></script>
+</body>
+</html>

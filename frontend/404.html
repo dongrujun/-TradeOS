@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>页面不存在 · 铲子 TradeOS</title>
+  <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20260728.3" />
+  <style>
+    body { min-height:100vh; display:grid; place-items:center; padding:24px; background:var(--to-canvas); }
+    .not-found { width:min(520px,100%); padding:48px; text-align:center; border:1px solid var(--to-border); border-radius:var(--to-radius-xl); background:var(--to-surface); box-shadow:var(--to-shadow-md); }
+    .not-found__mark { width:64px; height:64px; margin:0 auto 24px; display:grid; place-items:center; border-radius:20px; color:#fff; background:var(--to-accent); }
+    .not-found__mark svg { width:34px; height:34px; }
+    .not-found__code { margin:0 0 8px; color:var(--to-accent); font-size:13px; font-weight:800; letter-spacing:.14em; }
+    .not-found h1 { margin:0; color:var(--to-ink); font-size:32px; letter-spacing:-.04em; }
+    .not-found p { margin:14px auto 28px; color:var(--to-muted); line-height:1.75; }
+    .not-found a { display:inline-flex; min-height:44px; align-items:center; justify-content:center; padding:0 20px; border-radius:12px; color:#fff; background:var(--to-ink); font-weight:750; text-decoration:none; }
+  </style>
+</head>
+<body class="tradeos-ui">
+  <main class="not-found">
+    <div class="not-found__mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32"><path d="M18.3 3.5c.8.3 1.2 1.2.9 2l-1.1 2.8 6.7 2.7c.8.3 1.2 1.2.9 2l-.7 1.7-9.1-3.7-4.5 11.2 4.2 1.7-1.5 3.7-4.2-1.7-.8 2-3.4-1.4 6.8-17-2.7-1.1.6-1.6 3.4 1.4 1.3-3.3c.3-.8 1.2-1.2 2-.9l2 .8Z" fill="currentColor"/></svg>
+    </div>
+    <div class="not-found__code">404</div>
+    <h1>页面没有找到</h1>
+    <p>当前链接可能已失效，或页面位置发生了变化。返回铲子 TradeOS 工作台继续操作。</p>
+    <a href="./index.html">返回工作台</a>
+  </main>
+</body>
+</html>

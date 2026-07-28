@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp 会话 · 铲子 TradeOS</title>
+  <link rel="stylesheet" href="./chat.css" />
+
+  <link rel="icon" href="../assets/tradeos/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/tradeos/tradeos-core.css?v=20260728.3" />
+  <link rel="stylesheet" href="../assets/tradeos/tradeos-whatsapp.css?v=20260728.3" />
+</head>
+<body class="tradeos-ui" data-tradeos-page="whatsapp" data-tradeos-shell="always">
+  <div class="chat-page">
+    <aside class="chat-sidebar">
+      <div class="sidebar-head">
+        <div>
+          <h1>WhatsApp 会话</h1>
+          <p>客户回复、人工跟进与回复草稿</p>
+        </div>
+        <button id="refreshConversationsBtn">刷新</button>
+      </div>
+
+      <div id="conversationList" class="conversation-list">
+        <div class="empty">正在加载会话...</div>
+      </div>
+    </aside>
+
+    <main class="chat-main">
+      <header class="chat-main-head">
+        <div>
+          <h2 id="chatTitle">请选择一个会话</h2>
+          <p id="chatSubTitle">左侧选择客户手机号后查看消息</p>
+        </div>
+        <div class="head-actions">
+          <button id="refreshMessagesBtn">刷新消息</button>
+          <a href="./index.html">WhatsApp 工作台</a>
+        </div>
+      </header>
+
+      <section id="messageList" class="message-list">
+        <div class="empty">暂无聊天记录</div>
+      </section>
+
+      <footer class="reply-box">
+        <textarea id="replyInput" placeholder="输入人工回复内容，后续这里会接 AI 生成回复"></textarea>
+        <div class="reply-actions">
+          <button id="aiDraftBtn" type="button">AI生成回复（下一步接入）</button>
+          <button id="sendReplyBtn" type="button">保存人工回复</button>
+        </div>
+        <pre id="replyResult"></pre>
+      </footer>
+    </main>
+  </div>
+
+  <script src="./auth.js"></script>
+  <script>
+    checkLoginOrRedirect().then(function(ok) {
+      if (ok) {
+        var s = document.createElement("script");
+        s.src = "./chat.js?v=" + Date.now();
+        document.body.appendChild(s);
+      }
+    });
+  </script>
+  <script src="../assets/tradeos/tradeos-shell.js?v=20260728.3"></script>
+</body>
+</html>

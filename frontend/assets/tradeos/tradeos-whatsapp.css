@@ -1,0 +1,147 @@
+body.tradeos-ui .wa-page,
+body.tradeos-ui .wa-shell,
+body.tradeos-ui .wa-home,
+body.tradeos-ui .chat-page,
+body.tradeos-ui .outreach-page {
+  min-height: 100vh;
+  background: var(--to-bg) !important;
+  color: var(--to-text) !important;
+}
+body.tradeos-ui .wa-container,
+body.tradeos-ui .chat-shell,
+body.tradeos-ui .outreach-shell { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 28px !important; }
+body.tradeos-ui .wa-header,
+body.tradeos-ui .chat-header,
+body.tradeos-ui .outreach-header { margin: 0 0 18px !important; padding: 0 0 20px !important; border-bottom: 1px solid var(--to-line) !important; background: transparent !important; color: var(--to-text) !important; }
+body.tradeos-ui .wa-title,
+body.tradeos-ui .chat-title,
+body.tradeos-ui .outreach-title { color: var(--to-text) !important; font: 720 30px/1.15 var(--to-font-display) !important; letter-spacing: -.05em !important; }
+body.tradeos-ui .wa-subtitle,
+body.tradeos-ui .chat-subtitle,
+body.tradeos-ui .outreach-subtitle { color: var(--to-text-3) !important; font-size: 12px !important; }
+body.tradeos-ui .wa-card,
+body.tradeos-ui .wa-panel,
+body.tradeos-ui .chat-sidebar,
+body.tradeos-ui .chat-main,
+body.tradeos-ui .outreach-card,
+body.tradeos-ui .filter-card,
+body.tradeos-ui .table-card { border: 1px solid var(--to-line) !important; border-radius: var(--to-radius-lg) !important; background: #fff !important; box-shadow: var(--to-shadow-panel) !important; }
+body.tradeos-ui .wa-button,
+body.tradeos-ui .chat-button,
+body.tradeos-ui .outreach-button { min-height: 38px !important; padding: 0 13px !important; border: 1px solid var(--to-line) !important; border-radius: 9px !important; background: #fff !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .wa-button.primary,
+body.tradeos-ui .chat-button.primary,
+body.tradeos-ui .outreach-button.primary { border-color: var(--to-accent) !important; background: var(--to-accent) !important; color: #fff !important; }
+body.tradeos-ui .conversation-item.active { background: var(--to-accent-soft) !important; color: var(--to-accent-ink) !important; }
+body.tradeos-ui .message.outgoing { background: var(--to-bg-strong) !important; color: #fff !important; }
+body.tradeos-ui .message.incoming { border: 1px solid var(--to-line) !important; background: #fff !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .wa-status.online { color: var(--to-success) !important; }
+@media (max-width: 860px) {
+  body.tradeos-ui .wa-container,
+  body.tradeos-ui .chat-shell,
+  body.tradeos-ui .outreach-shell { padding: 18px 14px 26px !important; }
+}
+body.tradeos-ui .wa-page,
+body.tradeos-ui .page,
+body.tradeos-ui .login-page { min-height: 100vh; padding: 28px !important; background: var(--to-bg) !important; }
+body.tradeos-ui .wa-hero,
+body.tradeos-ui .hero { display: flex !important; align-items: flex-start !important; justify-content: space-between !important; gap: 24px !important; margin-bottom: 18px !important; padding: 0 0 22px !important; border-bottom: 1px solid var(--to-line) !important; background: transparent !important; color: var(--to-text) !important; }
+body.tradeos-ui .wa-kicker,
+body.tradeos-ui .kicker { color: var(--to-accent) !important; font-size: 10px !important; font-weight: 760 !important; letter-spacing: .14em !important; }
+body.tradeos-ui .wa-hero h1,
+body.tradeos-ui .hero h1 { margin: 8px 0 0 !important; color: var(--to-text) !important; font: 720 31px/1.15 var(--to-font-display) !important; letter-spacing: -.05em !important; }
+body.tradeos-ui .wa-hero p,
+body.tradeos-ui .hero p { max-width: 720px !important; color: var(--to-text-3) !important; font-size: 12px !important; line-height: 1.65 !important; }
+body.tradeos-ui .wa-btn,
+body.tradeos-ui .wa-hero-actions a,
+body.tradeos-ui .actions a,
+body.tradeos-ui .actions button,
+body.tradeos-ui .sidebar-head button,
+body.tradeos-ui .head-actions button,
+body.tradeos-ui .head-actions a,
+body.tradeos-ui .reply-actions button,
+body.tradeos-ui .filters button,
+body.tradeos-ui .login-action { min-height: 38px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; padding: 0 13px !important; border: 1px solid var(--to-line) !important; border-radius: 9px !important; background: #fff !important; color: var(--to-text-2) !important; font-size: 10px !important; font-weight: 680 !important; }
+body.tradeos-ui .wa-btn--primary,
+body.tradeos-ui .actions button,
+body.tradeos-ui .reply-actions button:last-child,
+body.tradeos-ui .filters button:first-of-type,
+body.tradeos-ui .login-action--dark { border-color: var(--to-accent) !important; background: var(--to-accent) !important; color: #fff !important; }
+body.tradeos-ui .wa-btn--dark { border-color: var(--to-bg-strong) !important; background: var(--to-bg-strong) !important; color: #fff !important; }
+body.tradeos-ui .wa-status { display: grid !important; grid-template-columns: repeat(3,minmax(0,1fr)) !important; gap: 10px !important; margin-bottom: 14px !important; }
+body.tradeos-ui .wa-status-card,
+body.tradeos-ui .summary > div { padding: 17px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius) !important; background: #fff !important; box-shadow: var(--to-shadow-xs) !important; }
+body.tradeos-ui .wa-status-card span,
+body.tradeos-ui .summary span { color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .wa-status-card strong,
+body.tradeos-ui .summary strong { color: var(--to-text) !important; }
+body.tradeos-ui .wa-grid { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 12px !important; }
+body.tradeos-ui .wa-module,
+body.tradeos-ui .wa-flow,
+body.tradeos-ui .filters,
+body.tradeos-ui .summary,
+body.tradeos-ui .table-card { border: 1px solid var(--to-line) !important; border-radius: var(--to-radius-lg) !important; background: #fff !important; box-shadow: var(--to-shadow-panel) !important; }
+body.tradeos-ui .wa-module { padding: 20px !important; color: var(--to-text) !important; }
+body.tradeos-ui .wa-module:hover { border-color: #cfcdc4 !important; transform: translateY(-1px); }
+body.tradeos-ui .wa-module-icon { width: 38px !important; height: 38px !important; display: grid !important; place-items: center !important; border-radius: 11px !important; background: var(--to-accent-soft) !important; font-size: 18px !important; }
+body.tradeos-ui .wa-module h2 { color: var(--to-text) !important; font-size: 15px !important; }
+body.tradeos-ui .wa-module p { color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .wa-flow { margin-top: 12px !important; padding: 20px !important; }
+body.tradeos-ui .flow-line div { border: 1px solid var(--to-line) !important; border-radius: 9px !important; background: var(--to-bg-subtle) !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .chat-page { height: 100vh !important; display: grid !important; grid-template-columns: 330px minmax(0,1fr) !important; gap: 12px !important; padding: 20px !important; background: var(--to-bg) !important; }
+body.tradeos-ui .chat-sidebar,
+body.tradeos-ui .chat-main { overflow: hidden !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius-lg) !important; background: #fff !important; box-shadow: var(--to-shadow-panel) !important; }
+body.tradeos-ui .sidebar-head,
+body.tradeos-ui .chat-main-head { padding: 18px !important; border-bottom: 1px solid var(--to-line) !important; background: #fff !important; }
+body.tradeos-ui .sidebar-head h1,
+body.tradeos-ui .chat-main-head h2 { color: var(--to-text) !important; letter-spacing: -.03em !important; }
+body.tradeos-ui .sidebar-head p,
+body.tradeos-ui .chat-main-head p { color: var(--to-text-3) !important; }
+body.tradeos-ui .conversation-item { border-bottom: 1px solid var(--to-line) !important; }
+body.tradeos-ui .conversation-item:hover { background: #faf9f6 !important; }
+body.tradeos-ui .message-list { background: #faf9f6 !important; }
+body.tradeos-ui .reply-box { border-top: 1px solid var(--to-line) !important; background: #fff !important; }
+body.tradeos-ui .filters { display: grid !important; grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 8px !important; padding: 14px !important; }
+body.tradeos-ui .filters input,
+body.tradeos-ui .filters select { min-height: 38px !important; padding: 0 10px !important; }
+body.tradeos-ui .summary { display: grid !important; grid-template-columns: 1fr 2fr !important; gap: 10px !important; margin: 12px 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+body.tradeos-ui .table-card { overflow: auto !important; }
+body.tradeos-ui .table-card th { background: #f0efeb !important; color: var(--to-text-3) !important; }
+body.tradeos-ui .table-card td { border-color: var(--to-line) !important; }
+body.tradeos-ui .login-page { display: grid !important; place-items: center !important; }
+body.tradeos-ui .login-page .login-card { width: min(520px,100%) !important; padding: 28px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius-xl) !important; background: #fff !important; box-shadow: var(--to-shadow-md) !important; }
+body.tradeos-ui .login-page .logo { background: var(--to-accent) !important; color: #fff !important; }
+@media (max-width: 900px) {
+  body.tradeos-ui .wa-page,
+  body.tradeos-ui .page,
+  body.tradeos-ui .login-page { padding: 18px 14px 26px !important; }
+  body.tradeos-ui .chat-page { height: auto !important; grid-template-columns: 1fr !important; padding: 14px !important; }
+  body.tradeos-ui .chat-sidebar { min-height: 360px !important; }
+  body.tradeos-ui .chat-main { min-height: 620px !important; }
+  body.tradeos-ui .filters { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+}
+@media (max-width: 620px) {
+  body.tradeos-ui .wa-hero,
+  body.tradeos-ui .hero { display: grid !important; }
+  body.tradeos-ui .wa-status,
+  body.tradeos-ui .wa-grid,
+  body.tradeos-ui .summary,
+  body.tradeos-ui .filters { grid-template-columns: 1fr !important; }
+}
+body[data-tradeos-shell="always"] > .wa-page,
+body[data-tradeos-shell="always"] > .page,
+body[data-tradeos-shell="always"] > .chat-page,
+body[data-tradeos-shell="always"] > .login-page {
+  margin-left: var(--to-sidebar) !important;
+  width: calc(100% - var(--to-sidebar)) !important;
+}
+@media (max-width: 860px) {
+  body[data-tradeos-shell="always"] > .wa-page,
+  body[data-tradeos-shell="always"] > .page,
+  body[data-tradeos-shell="always"] > .chat-page,
+  body[data-tradeos-shell="always"] > .login-page {
+    margin-left: 0 !important;
+    width: 100% !important;
+    padding-top: 76px !important;
+  }
+}

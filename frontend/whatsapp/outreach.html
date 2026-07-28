@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp 客户名单 · 铲子 TradeOS</title>
+  <link rel="stylesheet" href="./outreach.css" />
+
+  <link rel="icon" href="../assets/tradeos/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/tradeos/tradeos-core.css?v=20260728.3" />
+  <link rel="stylesheet" href="../assets/tradeos/tradeos-whatsapp.css?v=20260728.3" />
+</head>
+<body class="tradeos-ui" data-tradeos-page="whatsapp" data-tradeos-shell="always">
+  <div class="page">
+    <header class="hero">
+      <div>
+        
+        <h1>WhatsApp 客户名单</h1>
+        <p>筛选适合 WhatsApp 触达的客户，并导出可执行名单。</p>
+      </div>
+      <div class="actions">
+        <a href="./index.html">返回工作台</a>
+        <button id="exportBtn">导出 SaleWisely CSV</button>
+      </div>
+    </header>
+
+    <section class="filters">
+      <input id="keywordInput" placeholder="搜索公司、官网、邮箱、电话、行业" />
+      <input id="industryInput" placeholder="行业关键词，例如 Packaging / Machinery" />
+      <input id="dateFromInput" type="date" />
+      <input id="dateToInput" type="date" />
+      <select id="priorityInput">
+        <option value="">全部优先级</option>
+        <option value="high">high</option>
+        <option value="normal">normal</option>
+        <option value="low">low</option>
+      </select>
+      <select id="limitInput">
+        <option value="500" selected>500 条预览</option>
+        <option value="1000">1000 条预览</option>
+        <option value="2000">2000 条预览</option>
+        <option value="10000">按日期全量</option>
+      </select>
+      <button id="searchBtn">筛选客户</button>
+      <button id="copyPhonesBtn">复制手机号</button>
+    </section>
+
+    <section class="summary">
+      <div>
+        <span>候选客户</span>
+        <strong id="countText">-</strong>
+      </div>
+      <div>
+        <span>说明</span>
+        <strong>phone / whatsapp / phones 任一存在即纳入</strong>
+      </div>
+    </section>
+
+    <section class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>电话</th>
+            <th>客户</th>
+            <th>行业</th>
+            <th>邮箱</th>
+            <th>官网</th>
+            <th>优先级</th>
+            <th>首触达话术</th>
+          </tr>
+        </thead>
+        <tbody id="customerBody">
+          <tr>
+            <td colspan="7" class="empty">正在加载...</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <script src="./auth.js"></script>
+  <script src="./outreach.js"></script>
+  <script src="../assets/tradeos/tradeos-shell.js?v=20260728.3"></script>
+</body>
+</html>

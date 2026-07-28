@@ -1,0 +1,298 @@
+/* Shared multi-page layout */
+body.tradeos-ui .dashboard-page,
+body.tradeos-ui .task-center-page,
+body.tradeos-ui .team-page,
+body.tradeos-ui .crm-app,
+body.tradeos-ui .tradeos-profile-page {
+  min-height: 100vh !important;
+  background: var(--to-bg) !important;
+  color: var(--to-text) !important;
+}
+body.tradeos-ui .dashboard-shell,
+body.tradeos-ui .task-center-shell,
+body.tradeos-ui .team-shell,
+body.tradeos-ui .crm-app,
+body.tradeos-ui .tradeos-profile-shell {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 28px 36px !important;
+}
+body.tradeos-ui .dashboard-shell > .workspace-topbar,
+body.tradeos-ui .task-center-shell > .workspace-topbar {
+  min-height: auto !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 20px !important;
+  margin: 0 -28px 24px !important;
+  padding: 30px 34px 22px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--to-line) !important;
+  background: rgba(245,245,242,.92) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(16px);
+}
+body.tradeos-ui .dashboard-shell .workspace-topbar__logo,
+body.tradeos-ui .task-center-shell .workspace-topbar__logo { display: none !important; }
+body.tradeos-ui .dashboard-shell .workspace-topbar__brand,
+body.tradeos-ui .task-center-shell .workspace-topbar__brand { gap: 0 !important; }
+body.tradeos-ui .dashboard-shell .workspace-topbar__title,
+body.tradeos-ui .task-center-shell .workspace-topbar__title { margin: 0 !important; color: var(--to-text) !important; font: 720 30px/1.15 var(--to-font-display) !important; letter-spacing: -.05em !important; }
+body.tradeos-ui .dashboard-shell .workspace-topbar__desc,
+body.tradeos-ui .task-center-shell .workspace-topbar__desc { max-width: 680px; margin: 9px 0 0 !important; color: var(--to-text-3) !important; font-size: 12px !important; line-height: 1.6 !important; }
+body.tradeos-ui .dashboard-shell .workspace-topbar__tabs,
+body.tradeos-ui .task-center-shell .workspace-topbar__tabs { display: none !important; }
+
+/* Dashboard */
+body.tradeos-ui .dashboard-kpi-grid { display: grid !important; grid-template-columns: repeat(6,minmax(0,1fr)) !important; gap: 10px !important; margin-bottom: 14px !important; }
+body.tradeos-ui .dashboard-kpi-card { min-height: 116px !important; padding: 18px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius) !important; background: #fff !important; box-shadow: var(--to-shadow-xs) !important; }
+body.tradeos-ui .dashboard-kpi-card__label { color: var(--to-text-3) !important; font-size: 10px !important; font-weight: 680 !important; }
+body.tradeos-ui .dashboard-kpi-card__value { margin-top: 14px !important; color: var(--to-text) !important; font: 720 28px/1 var(--to-font-display) !important; letter-spacing: -.04em !important; }
+body.tradeos-ui .dashboard-kpi-card__desc { margin-top: 10px !important; color: var(--to-text-3) !important; font-size: 9px !important; }
+body.tradeos-ui .dashboard-chart-grid { display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 14px !important; margin-bottom: 14px !important; }
+body.tradeos-ui .dashboard-chart-card { min-height: 380px !important; padding: 20px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius-lg) !important; background: #fff !important; box-shadow: var(--to-shadow-panel) !important; }
+body.tradeos-ui .dashboard-chart-card__title { color: var(--to-text) !important; font-size: 15px !important; font-weight: 720 !important; letter-spacing: -.025em !important; }
+body.tradeos-ui .dashboard-chart-card__desc { color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .dashboard-empty { padding: 80px 20px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius-lg) !important; background: #fff !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .dashboard-empty__icon { font-size: 0 !important; }
+body.tradeos-ui .dashboard-empty__icon::after { content: "—"; color: var(--to-line-strong); font-size: 36px; }
+body.tradeos-ui .dashboard-retry-btn { padding: 0 15px !important; background: var(--to-accent) !important; color: #fff !important; }
+body.tradeos-ui .dashboard-detail-backdrop { background: rgba(23,23,20,.38) !important; backdrop-filter: blur(3px); }
+body.tradeos-ui .dashboard-detail-panel { border: 1px solid var(--to-line) !important; background: var(--to-bg) !important; box-shadow: -24px 0 70px rgba(23,23,20,.16) !important; }
+body.tradeos-ui .dashboard-detail-panel__header { padding: 22px 24px !important; border-bottom: 1px solid var(--to-line) !important; background: #fff !important; }
+body.tradeos-ui .dashboard-detail-panel__eyebrow { color: var(--to-accent) !important; }
+body.tradeos-ui .dashboard-detail-panel__title { color: var(--to-text) !important; letter-spacing: -.04em !important; }
+body.tradeos-ui .dashboard-filter-bar { gap: 8px !important; }
+body.tradeos-ui .dashboard-filter-btn { min-height: 36px !important; border: 1px solid var(--to-line) !important; background: #fff !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .dashboard-filter-btn:not(.dashboard-filter-btn--ghost) { border-color: var(--to-accent) !important; background: var(--to-accent) !important; color: #fff !important; }
+body.tradeos-ui .dashboard-customer-card { border: 1px solid var(--to-line) !important; border-radius: 12px !important; background: #fff !important; box-shadow: none !important; }
+
+/* Task center */
+body.tradeos-ui .task-stats-grid { display: grid !important; grid-template-columns: repeat(6,minmax(0,1fr)) !important; gap: 10px !important; margin-bottom: 14px !important; }
+body.tradeos-ui .task-stat-card { min-height: 98px !important; padding: 17px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius) !important; background: #fff !important; box-shadow: var(--to-shadow-xs) !important; }
+body.tradeos-ui .task-stat-card__label { color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .task-stat-card__value { margin-top: 12px !important; color: var(--to-text) !important; font: 720 25px/1 var(--to-font-display) !important; }
+body.tradeos-ui .task-scene-bar,
+body.tradeos-ui .task-toolbar { margin-bottom: 12px !important; padding: 12px 14px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius) !important; background: #fff !important; box-shadow: var(--to-shadow-xs) !important; }
+body.tradeos-ui .task-scene-bar { display: flex !important; align-items: center !important; gap: 14px !important; }
+body.tradeos-ui .task-scene-bar__label { color: var(--to-text-3) !important; font-size: 10px !important; font-weight: 720 !important; }
+body.tradeos-ui .task-scene-tabs { gap: 5px !important; }
+body.tradeos-ui .task-scene-tabs button,
+body.tradeos-ui .task-status-tabs button { min-height: 32px !important; padding: 0 11px !important; border: 1px solid transparent !important; border-radius: 8px !important; background: transparent !important; color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .task-scene-tabs button.is-active,
+body.tradeos-ui .task-status-tabs button.is-active { background: var(--to-bg-strong) !important; color: #fff !important; }
+body.tradeos-ui .task-toolbar__row { gap: 8px !important; }
+body.tradeos-ui .task-toolbar__search input,
+body.tradeos-ui .task-input { min-height: 38px !important; padding: 0 10px !important; }
+body.tradeos-ui .task-batch-actions button { min-height: 36px !important; border: 1px solid var(--to-line) !important; background: #fff !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .task-batch-actions button:last-child { border-color: var(--to-accent) !important; background: var(--to-accent) !important; color: #fff !important; }
+body.tradeos-ui .task-table { border-color: var(--to-line) !important; background: #fff !important; }
+body.tradeos-ui .task-table--head { min-height: 44px !important; border: 1px solid var(--to-line) !important; border-radius: 12px 12px 0 0 !important; background: #f0efeb !important; color: var(--to-text-3) !important; }
+body.tradeos-ui .task-table-body { overflow: hidden !important; border: 1px solid var(--to-line) !important; border-top: 0 !important; border-radius: 0 0 12px 12px !important; background: #fff !important; }
+body.tradeos-ui .task-table--row { min-height: 90px !important; border-bottom: 1px solid var(--to-line) !important; }
+body.tradeos-ui .task-table--row:hover { background: #faf9f6 !important; }
+body.tradeos-ui .task-action-btn { min-height: 32px !important; padding: 0 10px !important; border: 1px solid var(--to-line) !important; border-radius: 8px !important; background: #fff !important; color: var(--to-text-2) !important; font-size: 9px !important; }
+body.tradeos-ui .task-action-btn--primary { border-color: var(--to-accent) !important; background: var(--to-accent) !important; color: #fff !important; }
+body.tradeos-ui .task-empty-state { padding: 70px 20px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius) !important; background: #fff !important; }
+body.tradeos-ui .task-empty-state__icon { font-size: 0 !important; }
+body.tradeos-ui .task-empty-state__icon::after { content: "—"; color: var(--to-line-strong); font-size: 32px; }
+body.tradeos-ui .task-drawer-backdrop,
+body.tradeos-ui .task-create-backdrop { background: rgba(23,23,20,.4) !important; backdrop-filter: blur(3px); }
+body.tradeos-ui .task-drawer,
+body.tradeos-ui .task-create-modal { border: 1px solid var(--to-line) !important; background: var(--to-bg) !important; box-shadow: var(--to-shadow-md) !important; }
+body.tradeos-ui .task-drawer__header,
+body.tradeos-ui .task-create-modal__header { padding: 22px 24px !important; border-bottom: 1px solid var(--to-line) !important; background: #fff !important; }
+body.tradeos-ui .task-drawer__eyebrow,
+body.tradeos-ui .task-create-modal__eyebrow { color: var(--to-accent) !important; }
+body.tradeos-ui .task-drawer-card,
+body.tradeos-ui .task-create-field { border: 1px solid var(--to-line) !important; border-radius: 11px !important; background: #fff !important; }
+
+/* Team */
+body.tradeos-ui .team-shell { display: grid !important; gap: 14px !important; }
+body.tradeos-ui .team-hero { display: flex !important; align-items: flex-start !important; justify-content: space-between !important; gap: 24px !important; margin: 0 -28px !important; padding: 30px 34px 24px !important; border: 0 !important; border-bottom: 1px solid var(--to-line) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--to-text) !important; }
+body.tradeos-ui .team-hero__eyebrow { color: var(--to-accent) !important; font-size: 10px !important; letter-spacing: .14em !important; }
+body.tradeos-ui .team-hero__title { margin: 8px 0 0 !important; color: var(--to-text) !important; font: 720 31px/1.15 var(--to-font-display) !important; letter-spacing: -.05em !important; }
+body.tradeos-ui .team-hero__desc { max-width: 720px !important; color: var(--to-text-3) !important; font-size: 12px !important; }
+body.tradeos-ui .team-actions { display: flex !important; gap: 8px !important; }
+body.tradeos-ui .team-btn { min-height: 38px !important; padding: 0 13px !important; border: 1px solid var(--to-accent) !important; border-radius: 9px !important; background: var(--to-accent) !important; color: #fff !important; }
+body.tradeos-ui .team-btn--ghost { border-color: var(--to-line) !important; background: #fff !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .team-rule-card,
+body.tradeos-ui .team-filter-card,
+body.tradeos-ui .team-table-card,
+body.tradeos-ui .team-user-card { padding: 18px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius-lg) !important; background: #fff !important; box-shadow: var(--to-shadow-panel) !important; }
+body.tradeos-ui .team-rule-list span { border: 0 !important; border-radius: 999px !important; background: #f0efeb !important; color: var(--to-text-2) !important; font-size: 10px !important; }
+body.tradeos-ui .team-filter-card { align-items: end !important; gap: 10px !important; }
+body.tradeos-ui .team-field label { color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .team-input { min-height: 38px !important; padding: 0 10px !important; }
+body.tradeos-ui .team-kpi-grid { display: grid !important; grid-template-columns: repeat(6,minmax(0,1fr)) !important; gap: 10px !important; }
+body.tradeos-ui .team-kpi { min-height: 100px !important; padding: 17px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius) !important; background: #fff !important; box-shadow: var(--to-shadow-xs) !important; }
+body.tradeos-ui .team-kpi--strong { background: var(--to-bg-strong) !important; color: #fff !important; }
+body.tradeos-ui .team-kpi span { color: inherit !important; opacity: .58; font-size: 10px !important; }
+body.tradeos-ui .team-kpi strong { color: inherit !important; font: 720 24px/1 var(--to-font-display) !important; }
+body.tradeos-ui .team-table th { background: #f0efeb !important; color: var(--to-text-3) !important; }
+body.tradeos-ui .team-table td { border-color: var(--to-line) !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .team-detail-mask { background: rgba(23,23,20,.42) !important; backdrop-filter: blur(3px); }
+body.tradeos-ui .team-detail-modal { border: 1px solid var(--to-line) !important; border-radius: var(--to-radius-lg) !important; background: var(--to-bg) !important; box-shadow: var(--to-shadow-md) !important; }
+
+/* CRM */
+body.tradeos-ui .crm-app { display: grid !important; gap: 14px !important; }
+body.tradeos-ui .crm-top { display: flex !important; align-items: flex-start !important; justify-content: space-between !important; gap: 24px !important; margin: 0 -28px !important; padding: 30px 34px 24px !important; border-bottom: 1px solid var(--to-line) !important; }
+body.tradeos-ui .crm-top .eyebrow { color: var(--to-accent) !important; font-size: 10px !important; font-weight: 760 !important; letter-spacing: .14em !important; }
+body.tradeos-ui .crm-top h1 { margin: 8px 0 0 !important; color: var(--to-text) !important; font: 720 31px/1.15 var(--to-font-display) !important; letter-spacing: -.05em !important; }
+body.tradeos-ui .crm-top p { max-width: 720px !important; margin: 9px 0 0 !important; color: var(--to-text-3) !important; font-size: 12px !important; line-height: 1.65 !important; }
+body.tradeos-ui .top-actions { display: flex !important; gap: 8px !important; }
+body.tradeos-ui .crm-app .btn { min-height: 38px !important; padding: 0 13px !important; border: 1px solid var(--to-line) !important; border-radius: 9px !important; background: #fff !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .crm-app .btn-blue { border-color: var(--to-accent) !important; background: var(--to-accent) !important; color: #fff !important; }
+body.tradeos-ui .crm-app .btn-dark { border-color: var(--to-bg-strong) !important; background: var(--to-bg-strong) !important; color: #fff !important; }
+body.tradeos-ui .crm-app .btn-cyan { border-color: var(--to-success) !important; background: var(--to-success) !important; color: #fff !important; }
+body.tradeos-ui .crm-app .btn-danger-soft { border-color: transparent !important; background: var(--to-danger-soft) !important; color: var(--to-danger) !important; }
+body.tradeos-ui .metric-grid { display: grid !important; grid-template-columns: repeat(5,minmax(0,1fr)) !important; gap: 10px !important; }
+body.tradeos-ui .metric-card { min-height: 102px !important; padding: 17px !important; border: 1px solid var(--to-line) !important; border-radius: var(--to-radius) !important; background: #fff !important; box-shadow: var(--to-shadow-xs) !important; }
+body.tradeos-ui .metric-card span { color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .metric-card strong { margin-top: 12px !important; color: var(--to-text) !important; font: 720 27px/1 var(--to-font-display) !important; }
+body.tradeos-ui .control-panel,
+body.tradeos-ui .workspace-card { border: 1px solid var(--to-line) !important; border-radius: var(--to-radius-lg) !important; background: #fff !important; box-shadow: var(--to-shadow-panel) !important; }
+body.tradeos-ui .control-panel { padding: 13px !important; }
+body.tradeos-ui .quick-row { display: flex !important; flex-wrap: wrap !important; gap: 5px !important; padding-bottom: 11px !important; border-bottom: 1px solid var(--to-line) !important; }
+body.tradeos-ui .quick-filter { min-height: 31px !important; padding: 0 10px !important; border: 1px solid transparent !important; border-radius: 8px !important; background: transparent !important; color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .quick-filter:hover { background: var(--to-bg-subtle) !important; }
+body.tradeos-ui .quick-filter.active { background: var(--to-bg-strong) !important; color: #fff !important; }
+body.tradeos-ui .filter-row { gap: 8px !important; padding-top: 11px !important; }
+body.tradeos-ui .filter-search,
+body.tradeos-ui .filter-row select { min-height: 38px !important; padding: 0 10px !important; }
+body.tradeos-ui .workspace-card { overflow: hidden !important; }
+body.tradeos-ui .workspace-head { padding: 18px 20px !important; border-bottom: 1px solid var(--to-line) !important; }
+body.tradeos-ui .workspace-head h2 { margin: 0 !important; color: var(--to-text) !important; font-size: 15px !important; font-weight: 720 !important; }
+body.tradeos-ui .workspace-head p { margin: 6px 0 0 !important; color: var(--to-text-3) !important; font-size: 10px !important; }
+body.tradeos-ui .crm-table th { background: #f0efeb !important; color: var(--to-text-3) !important; }
+body.tradeos-ui .crm-table td { border-color: var(--to-line) !important; color: var(--to-text-2) !important; }
+body.tradeos-ui .crm-table tbody tr:hover { background: #faf9f6 !important; }
+body.tradeos-ui .drawer-mask { background: rgba(23,23,20,.4) !important; backdrop-filter: blur(3px); }
+body.tradeos-ui .crm-app .drawer { border-left: 1px solid var(--to-line) !important; background: var(--to-bg) !important; box-shadow: -24px 0 70px rgba(23,23,20,.15) !important; }
+body.tradeos-ui .drawer-header { padding: 22px 24px !important; border-bottom: 1px solid var(--to-line) !important; background: #fff !important; }
+body.tradeos-ui .drawer-header .eyebrow { color: var(--to-accent) !important; }
+body.tradeos-ui .drawer-section { border: 1px solid var(--to-line) !important; border-radius: 13px !important; background: #fff !important; box-shadow: none !important; }
+body.tradeos-ui .section-head h3 { color: var(--to-text) !important; }
+body.tradeos-ui .section-head span { color: var(--to-text-3) !important; }
+
+/* Business profile */
+body.tradeos-ui .tradeos-profile-shell { padding-bottom: 110px !important; }
+.tradeos-profile-main { display: grid; grid-template-columns: minmax(0,1fr) 280px; gap: 18px; align-items: start; padding-top: 20px; }
+.tradeos-profile-content { display: grid; gap: 14px; }
+.tradeos-profile-card { overflow: hidden; border: 1px solid var(--to-line); border-radius: var(--to-radius-lg); background: #fff; box-shadow: var(--to-shadow-panel); }
+.tradeos-profile-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 22px 16px; border-bottom: 1px solid var(--to-line); }
+.tradeos-profile-card__head h2 { margin: 0; color: var(--to-text); font-size: 15px; font-weight: 720; letter-spacing: -.025em; }
+.tradeos-profile-card__head p { max-width: 620px; margin: 6px 0 0; color: var(--to-text-3); font-size: 10px; line-height: 1.6; }
+.tradeos-profile-card__body { padding: 20px 22px 22px; }
+.tradeos-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.tradeos-field { display: grid; gap: 7px; }
+.tradeos-field.is-full { grid-column: 1 / -1; }
+.tradeos-field label { color: var(--to-text-2); font-size: 10px; font-weight: 680; }
+.tradeos-field label em { color: var(--to-accent); font-style: normal; }
+.tradeos-field small { color: var(--to-text-3); font-size: 9px; line-height: 1.5; }
+.tradeos-field input,
+.tradeos-field select { min-height: 42px; padding: 0 12px; }
+.tradeos-field textarea { min-height: 104px; padding: 11px 12px; resize: vertical; line-height: 1.6; }
+.tradeos-product-list { display: grid; gap: 12px; }
+.tradeos-product-card { padding: 16px; border: 1px solid var(--to-line); border-radius: 13px; background: var(--to-bg-subtle); }
+.tradeos-product-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.tradeos-product-card__head strong { color: var(--to-text); font-size: 12px; }
+.tradeos-profile-aside { position: sticky; top: 20px; display: grid; gap: 12px; }
+.tradeos-profile-status { padding: 18px; border: 1px solid var(--to-line); border-radius: var(--to-radius-lg); background: #fff; box-shadow: var(--to-shadow-panel); }
+.tradeos-profile-status__badge { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 8px; border-radius: 999px; background: var(--to-warning-soft); color: var(--to-warning); font-size: 9px; font-weight: 700; }
+.tradeos-profile-status__badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.tradeos-profile-status__badge.is-ready { background: var(--to-success-soft); color: var(--to-success); }
+.tradeos-profile-status h3 { margin: 14px 0 0; font-size: 15px; font-weight: 720; }
+.tradeos-profile-status p { margin: 8px 0 0; color: var(--to-text-3); font-size: 10px; line-height: 1.65; }
+.tradeos-profile-checklist { display: grid; gap: 9px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--to-line); }
+.tradeos-profile-checklist span { display: flex; align-items: center; gap: 8px; color: var(--to-text-2); font-size: 10px; }
+.tradeos-profile-checklist span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--to-line-strong); }
+.tradeos-profile-footer { position: fixed; right: 0; bottom: 0; left: var(--to-sidebar); z-index: 900; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 14px 30px; border-top: 1px solid var(--to-line); background: rgba(255,255,255,.92); backdrop-filter: blur(18px); }
+.tradeos-profile-footer__message { margin-right: auto; color: var(--to-text-3); font-size: 11px; }
+
+@media (max-width: 1320px) {
+  body.tradeos-ui .dashboard-kpi-grid,
+  body.tradeos-ui .task-stats-grid,
+  body.tradeos-ui .team-kpi-grid { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+}
+@media (max-width: 1040px) {
+  body.tradeos-ui .dashboard-chart-grid { grid-template-columns: 1fr !important; }
+  body.tradeos-ui .metric-grid { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+  .tradeos-profile-main { grid-template-columns: 1fr; }
+  .tradeos-profile-aside { position: static; grid-row: 1; }
+}
+@media (max-width: 860px) {
+  body.tradeos-ui .dashboard-shell,
+  body.tradeos-ui .task-center-shell,
+  body.tradeos-ui .team-shell,
+  body.tradeos-ui .crm-app,
+  body.tradeos-ui .tradeos-profile-shell { padding-right: 14px !important; padding-left: 14px !important; }
+  body.tradeos-ui .dashboard-shell > .workspace-topbar,
+  body.tradeos-ui .task-center-shell > .workspace-topbar,
+  body.tradeos-ui .team-hero,
+  body.tradeos-ui .crm-top { margin-right: -14px !important; margin-left: -14px !important; padding: 24px 18px 18px !important; }
+  .tradeos-profile-footer { left: 0; padding: 12px 16px; }
+  body.tradeos-ui .task-table--head { display: none !important; }
+  body.tradeos-ui .task-table-body { border-top: 1px solid var(--to-line) !important; border-radius: 12px !important; overflow-x: auto !important; }
+  body.tradeos-ui .task-table--row { min-width: 980px !important; }
+  body.tradeos-ui .crm-table { min-width: 1050px !important; }
+}
+@media (max-width: 680px) {
+  body.tradeos-ui .dashboard-kpi-grid,
+  body.tradeos-ui .task-stats-grid,
+  body.tradeos-ui .team-kpi-grid,
+  body.tradeos-ui .metric-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  body.tradeos-ui .team-hero,
+  body.tradeos-ui .crm-top { display: grid !important; }
+  body.tradeos-ui .team-actions,
+  body.tradeos-ui .top-actions { justify-content: flex-start !important; }
+  .tradeos-form-grid { grid-template-columns: 1fr; }
+  .tradeos-field.is-full { grid-column: auto; }
+  .tradeos-profile-footer { align-items: stretch; flex-direction: column; }
+  .tradeos-profile-footer__message { margin-right: 0; }
+}
+body[data-tradeos-shell="always"] > .crm-app,
+body[data-tradeos-shell="always"] > .dashboard-page,
+body[data-tradeos-shell="always"] > .task-center-page,
+body[data-tradeos-shell="always"] > .team-page,
+body[data-tradeos-shell="always"] > .tradeos-profile-page {
+  margin-left: var(--to-sidebar) !important;
+  width: calc(100% - var(--to-sidebar)) !important;
+}
+@media (max-width: 860px) {
+  body[data-tradeos-shell="always"] > .crm-app,
+  body[data-tradeos-shell="always"] > .dashboard-page,
+  body[data-tradeos-shell="always"] > .task-center-page,
+  body[data-tradeos-shell="always"] > .team-page,
+  body[data-tradeos-shell="always"] > .tradeos-profile-page {
+    margin-left: 0 !important;
+    width: 100% !important;
+    padding-top: 58px !important;
+  }
+}
+/* Defensive overflow rules for dense data views */
+body.tradeos-ui .team-table-card,
+body.tradeos-ui .team-table-wrap { min-width: 0 !important; max-width: 100% !important; }
+body.tradeos-ui .team-table-wrap { overflow-x: auto !important; }
+body.tradeos-ui .team-table { width: 100% !important; min-width: 1040px !important; table-layout: fixed !important; }
+body.tradeos-ui .team-table th,
+body.tradeos-ui .team-table td { overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+body.tradeos-ui .team-table th:nth-child(1), body.tradeos-ui .team-table td:nth-child(1) { width: 64px !important; }
+body.tradeos-ui .team-table th:nth-child(2), body.tradeos-ui .team-table td:nth-child(2) { width: 170px !important; }
+body.tradeos-ui .team-table th:last-child, body.tradeos-ui .team-table td:last-child { width: 150px !important; }
+body.tradeos-ui .dashboard-detail-panel { max-width: 100vw !important; }
+body.tradeos-ui .dashboard-detail-panel__header > div { min-width: 0 !important; flex: 1 1 auto !important; }
+body.tradeos-ui .dashboard-detail-panel__title,
+body.tradeos-ui .dashboard-detail-panel__desc { overflow-wrap: anywhere !important; }
+@media (max-width: 768px) {
+  body.tradeos-ui .dashboard-detail-panel { width: 100vw !important; }
+  body.tradeos-ui .dashboard-detail-panel__header { gap: 8px !important; overflow: hidden !important; }
+}
+body.tradeos-ui .team-kpi { overflow: hidden !important; min-width: 0 !important; }
+body.tradeos-ui .team-kpi strong,
+body.tradeos-ui .team-kpi__name { display: block !important; max-width: 100% !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+body.tradeos-ui .team-user,
+body.tradeos-ui .team-user > div { min-width: 0 !important; max-width: 100% !important; overflow: hidden !important; }
+body.tradeos-ui .team-user-name,
+body.tradeos-ui .team-user-role { overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }

@@ -1,0 +1,26 @@
+[
+  {
+    "key": "tpl_first_touch_factory_high_value",
+    "name": "首触达自由生成模板",
+    "scene_key": "first_touch",
+    "subject_template": "{{subject}}",
+    "body_template": "{{body}}",
+    "status": "active"
+  },
+  {
+    "key": "tpl_first_touch_factory",
+    "name": "首触达自由生成模板",
+    "scene_key": "first_touch",
+    "subject_template": "{{subject}}",
+    "body_template": "{{body}}",
+    "status": "active"
+  },
+  {
+    "key": "tpl_first_touch_default",
+    "name": "首触达自由生成模板",
+    "scene_key": "first_touch",
+    "subject_template": "{{subject}}",
+    "body_template": "{{body}}",
+    "status": "active"
+  }
+]
