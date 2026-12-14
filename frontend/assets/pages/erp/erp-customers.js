@@ -171,8 +171,8 @@
         (state.status.customer_table || "rp_cusmas");
     } else {
       el.statusDesc.textContent =
-        "还没配 ERP 账号：在 backend/.env 填 ERP_COMPANY_CODE / ERP_USERNAME / ERP_PASSWORD" +
-        "（或直接给 ERP_TOKEN），保存后重启 start-local.ps1。";
+        "未检测到 ERP 会话凭证：请从 ERP「客户增长 → ERP客户」进入；" +
+        "或在 backend/.env 配置 ERP_COMPANY_CODE / ERP_USERNAME / ERP_PASSWORD（运维兜底）。";
     }
     el.cachedTotal.textContent = String(state.cachedTotal || 0);
     el.cachedSub.textContent = "来自 " + (state.status.customer_table || "rp_cusmas");

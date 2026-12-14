@@ -3,14 +3,8 @@
 功能: 调 ERP 已有接口取客户主数据，写进本系统缓存表，供 TradeOS 页面读取。
       只读，不向 ERP 写任何数据，也不新增/修改 ERP 的接口。
 调用方: app/routers/erp_sync_router.py
-依赖: 设置项 ERP_API_BASE / ERP_COMPANY_CODE / ERP_USERNAME / ERP_PASSWORD（见 .env）
+依赖: 设置项 ERP_API_BASE；会话内 ERP bearer 优先，.env 服务账号兜底
 删除建议: 删掉后只影响“ERP 客户同步”，本系统自身的客户池不受影响。
-
-ERP 侧用到的两个现成接口（不改它们）：
-  POST {base}/Account/login    {CompanyCode, UserCode, Password}  -> Data.token
-  POST {base}/Public/query     {TableName, WhereClause, OrderByClause, PageIndex, PageSize, AuthId}
-      返回 {Data: [...], message: {TotalCount, TotalPages}}
-      说明：AuthId 留空即不做表级权限校验；用 admin 或系统管理员账号同样直通。
 """
 from __future__ import annotations
 
@@ -22,8 +16,9 @@ import requests
 
 from app.core.config import settings
 from app.core.logger import logger
+from app.core.request_context import get_auth_token, get_company_code
+from app.services.erp_session_store import get as get_erp_session
 
-# 客户主数据表（外贸库）：f_cus_no 客户代码，f_cus_dsp 客户名称
 ERP_CUSTOMER_TABLE = "rp_cusmas"
 
 _token_lock = threading.Lock()
@@ -38,7 +33,22 @@ class ErpRequestError(RuntimeError):
     """ERP 接口调用失败。"""
 
 
+def _session_ctx() -> Dict[str, Any]:
+    token = get_auth_token()
+    return get_erp_session(token) or {}
+
+
+def session_company_code() -> str:
+    return (get_company_code() or str(_session_ctx().get("company_code") or "") or "").strip()
+
+
+def session_erp_bearer() -> str:
+    return str(_session_ctx().get("erp_access_token") or "").strip()
+
+
 def is_configured() -> bool:
+    if session_erp_bearer() and (settings.ERP_API_BASE or "").strip():
+        return True
     if (settings.ERP_TOKEN or "").strip():
         return True
     return bool(
@@ -50,13 +60,15 @@ def is_configured() -> bool:
 
 
 def describe_config() -> Dict[str, Any]:
+    company = session_company_code() or (settings.ERP_COMPANY_CODE or "").strip()
     return {
         "configured": is_configured(),
         "api_base": (settings.ERP_API_BASE or "").strip(),
-        "company_code": (settings.ERP_COMPANY_CODE or "").strip(),
-        "user": (settings.ERP_USERNAME or "").strip(),
+        "company_code": company,
+        "user": (settings.ERP_USERNAME or "").strip() or str(_session_ctx().get("erp_user_code") or ""),
         "password_set": bool((settings.ERP_PASSWORD or "").strip()),
         "static_token_set": bool((settings.ERP_TOKEN or "").strip()),
+        "session_bearer_set": bool(session_erp_bearer()),
         "origin_header": (settings.ERP_ORIGIN or "").strip(),
         "customer_table": ERP_CUSTOMER_TABLE,
     }
@@ -70,12 +82,6 @@ def _base_url() -> str:
 
 
 def _headers(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
-    """统一请求头。
-
-    ERP 的 CSRF 中间件对非 GET 请求校验 Origin/Referer：不在白名单里直接 403
-    「非法请求来源」，而且响应体为空，从错误信息上完全看不出是来源校验。
-    这里固定带上配置里的白名单来源（默认 http://127.0.0.1）。
-    """
     headers: Dict[str, str] = {"Accept": "application/json"}
     origin = (settings.ERP_ORIGIN or "").strip()
     if origin:
@@ -87,15 +93,26 @@ def _headers(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
 
 
 def get_token(force: bool = False) -> str:
-    """取 ERP 访问令牌。优先用静态 ERP_TOKEN，否则用账号密码登录并缓存。"""
+    """取 ERP 访问令牌：会话 bearer > 静态 ERP_TOKEN > 账号密码登录。"""
+    session_bearer = session_erp_bearer()
+    if session_bearer and not force:
+        return session_bearer
+
     static = (settings.ERP_TOKEN or "").strip()
     if static:
         return static
 
-    if not is_configured():
+    if not (
+        (settings.ERP_API_BASE or "").strip()
+        and (settings.ERP_COMPANY_CODE or "").strip()
+        and (settings.ERP_USERNAME or "").strip()
+        and (settings.ERP_PASSWORD or "").strip()
+    ):
+        if session_bearer:
+            return session_bearer
         raise ErpNotConfigured(
-            "未配置 ERP 对接参数：需要 ERP_API_BASE + ERP_COMPANY_CODE + ERP_USERNAME + ERP_PASSWORD，"
-            "或直接提供 ERP_TOKEN"
+            "未配置 ERP 对接：请从 ERP「客户增长」菜单进入（使用当前登录凭证），"
+            "或配置 ERP_API_BASE + ERP_COMPANY_CODE + ERP_USERNAME + ERP_PASSWORD / ERP_TOKEN"
         )
 
     now = time.time()
@@ -129,7 +146,6 @@ def get_token(force: bool = False) -> str:
         if not token:
             raise ErpRequestError(f"ERP 登录返回里没有 token: {str(data)[:300]}")
 
-        # 令牌有效期未知，保守缓存 20 分钟；401 时再强制刷新一次
         _token_cache["token"] = token
         _token_cache["expires_at"] = now + 20 * 60
         logger.info("ERP 登录成功: company=%s user=%s", settings.ERP_COMPANY_CODE, settings.ERP_USERNAME)
@@ -143,6 +159,7 @@ def query_table(
     page_index: int = 1,
     page_size: int = 200,
     auth_id: str = "",
+    bearer: Optional[str] = None,
     _retry_on_401: bool = True,
 ) -> Dict[str, Any]:
     """通用表查询，对应 ERP 的 POST /Public/query。"""
@@ -155,15 +172,16 @@ def query_table(
         "PageSize": max(1, min(page_size, 2000)),
         "AuthId": auth_id or "",
     }
-    headers = _headers({"Authorization": f"Bearer {get_token()}"})
+    token = (bearer or "").strip() or get_token()
+    headers = _headers({"Authorization": f"Bearer {token}"})
     try:
         resp = requests.post(url, json=payload, timeout=settings.ERP_TIMEOUT, headers=headers)
     except requests.RequestException as exc:
         raise ErpRequestError(f"调用 ERP 查询接口失败: {exc}") from exc
 
-    if resp.status_code == 401 and _retry_on_401 and not (settings.ERP_TOKEN or "").strip():
+    if resp.status_code == 401 and _retry_on_401 and not session_erp_bearer() and not (settings.ERP_TOKEN or "").strip():
         get_token(force=True)
-        return query_table(table, where, order_by, page_index, page_size, auth_id, False)
+        return query_table(table, where, order_by, page_index, page_size, auth_id, bearer, False)
 
     if resp.status_code != 200:
         raise ErpRequestError(f"ERP 查询失败 HTTP {resp.status_code}: {resp.text[:300]}")
@@ -188,6 +206,7 @@ def fetch_customers(
     page_size: int = 500,
     max_pages: int = 20,
     where: Optional[str] = None,
+    bearer: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """分页拉取 ERP 客户主数据，返回扁平字典列表。"""
     rows: List[Dict[str, Any]] = []
@@ -199,6 +218,7 @@ def fetch_customers(
             order_by="f_cus_no",
             page_index=page,
             page_size=page_size,
+            bearer=bearer,
         )
         batch = result["rows"]
         rows.extend(batch)
@@ -215,14 +235,6 @@ def _as_int(value: Any) -> Optional[int]:
 
 
 def normalize_customer(row: Dict[str, Any]) -> Dict[str, Any]:
-    """把 ERP 客户行整成缓存表字段。
-
-    列名以 ERP 实际表为准（本机核对 QieXinHX.dbo.rp_cusmas）：
-      f_cus_no 客户代码、f_cus_dsp 客户名称、CusName 简称、CountryName 国家、
-      f_contactc 联系人、f_phone 电话、f_cellphone 手机、f_fax 传真、f_Email 邮箱、
-      f_addric 地址、cLevel 等级、f_saleman 业务员、f_ccy_dsp 币别、bUsed 是否启用。
-    不同企业库列可能略有出入，所以每个字段都留了别名兜底；ERP 返回大小写不固定，统一小写取值。
-    """
     lower = {str(k).lower(): v for k, v in (row or {}).items()}
 
     def pick(*names: str) -> Optional[str]:
@@ -240,7 +252,7 @@ def normalize_customer(row: Dict[str, Any]) -> Dict[str, Any]:
             value = lower.get(name.lower())
             if value is None:
                 continue
-            if isinstance(value, bool):  # ERP 的 bit 列到 JSON 里是 true/false
+            if isinstance(value, bool):
                 return 1 if value else 0
             try:
                 return int(float(str(value).strip()))

@@ -47,6 +47,12 @@ def make_token(user: Dict[str, Any]) -> str:
         "role": user.get("role") or "sales",
         "exp": int(time.time()) + TOKEN_TTL_SECONDS,
     }
+    company = (user.get("company_code") or "").strip()
+    if company:
+        payload["company_code"] = company
+    erp_user = (user.get("erp_user_code") or "").strip()
+    if erp_user:
+        payload["erp_user_code"] = erp_user
     payload_b64 = _b64_encode(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     sig = hmac.new(_secret(), payload_b64.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{payload_b64}.{sig}"

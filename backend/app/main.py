@@ -58,6 +58,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+from app.middleware.embed_context import EmbedContextMiddleware  # noqa: E402
+
+app.add_middleware(EmbedContextMiddleware)
+
 
 app.include_router(whatsapp_router)
 app.include_router(crawl_router, prefix="/api")

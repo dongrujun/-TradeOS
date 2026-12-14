@@ -813,16 +813,6 @@ def _run_ai_review_for_candidate(
     description: str,
     fetch_page_text: bool = True,
 ) -> dict[str, Any]:
-    api_key = settings.DEEPSEEK_API_KEY
-    if not api_key or OpenAI is None:
-        return {
-            "pass": True,
-            "score": 65,
-            "reason": "ai_skipped_no_client_or_key",
-            "skipped": True,
-            "contacts": {"emails": [], "phones": [], "whatsapp": []},
-        }
-
     page_text, contacts = _fetch_lightweight_page_text(url) if fetch_page_text else ("", {"emails": [], "phones": [], "whatsapp": []})
 
     user_prompt = _build_ai_review_user_prompt(
@@ -835,18 +825,41 @@ def _run_ai_review_for_candidate(
         contacts=contacts,
     )
 
+    messages = [
+        {"role": "system", "content": AI_REVIEW_SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ]
+
     try:
-        client = OpenAI(api_key=api_key, base_url=settings.DEEPSEEK_BASE_URL)
-        resp = client.chat.completions.create(
-            model=settings.DEEPSEEK_MODEL,
-            temperature=0.1,
-            messages=[
-                {"role": "system", "content": AI_REVIEW_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            response_format={"type": "json_object"},
-        )
-        content = resp.choices[0].message.content or "{}"
+        from app.services.erp_llm import resolve_llm_endpoint, chat_completions as erp_chat
+
+        erp = resolve_llm_endpoint()
+    except Exception:
+        erp = None
+
+    try:
+        if erp:
+            raw = erp_chat(messages=messages, temperature=0.1)
+            choices = raw.get("choices") or []
+            content = ((choices[0].get("message") or {}).get("content") if choices else None) or "{}"
+        else:
+            api_key = settings.DEEPSEEK_API_KEY
+            if not api_key or OpenAI is None:
+                return {
+                    "pass": True,
+                    "score": 65,
+                    "reason": "ai_skipped_no_client_or_key",
+                    "skipped": True,
+                    "contacts": {"emails": [], "phones": [], "whatsapp": []},
+                }
+            client = OpenAI(api_key=api_key, base_url=settings.DEEPSEEK_BASE_URL)
+            resp = client.chat.completions.create(
+                model=settings.DEEPSEEK_MODEL,
+                temperature=0.1,
+                messages=messages,
+                response_format={"type": "json_object"},
+            )
+            content = resp.choices[0].message.content or "{}"
         data = _safe_json_loads(content)
         normalized = _normalize_ai_review_result(data)
         normalized["skipped"] = False

@@ -1,3 +1,11 @@
+/* ERP 嵌入：隐藏与左侧菜单重复的顶栏导航 */
+html.tradeos-embedded .workspace-topbar,
+body.tradeos-embedded .workspace-topbar,
+html.tradeos-embedded .workspace-tabs,
+body.tradeos-embedded .workspace-tabs {
+  display: none !important;
+}
+
 /* 工作台原生壳 */
 .ws-userbar {
   padding: 8px 20px;

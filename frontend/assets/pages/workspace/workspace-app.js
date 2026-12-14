@@ -5,6 +5,11 @@
 (function () {
   "use strict";
 
+  var _erpTicket = new URLSearchParams(location.search || "").get("erp_ticket");
+  if (_erpTicket) {
+    // 等待 erp-embed-boot.js 换票，避免抢先跳登录
+    return;
+  }
   if (!window.HxSession || !HxSession.isLoggedIn()) {
     location.replace("./login.html?next=" + encodeURIComponent(location.pathname + location.search));
     return;
