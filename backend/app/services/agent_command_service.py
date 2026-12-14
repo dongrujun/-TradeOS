@@ -301,11 +301,48 @@ def _extract_target_count(message: str) -> int:
 def _extract_requirements(message: str) -> dict[str, Any]:
     lower = message.lower()
     target_count = _extract_target_count(message)
+    include_ecommerce = any(
+        k in message or k in lower
+        for k in (
+            "电商",
+            "亚马逊",
+            "amazon",
+            "ebay",
+            "etsy",
+            "shopify",
+            "shopee",
+            "lazada",
+            "平台卖家",
+            "marketplace",
+        )
+    )
+    from app.services.customs_buyer_discovery_service import infer_markets_from_text
+
+    customs_markets = infer_markets_from_text(message)
+    include_customs = bool(customs_markets) or any(
+        k in message or k in lower
+        for k in (
+            "海关",
+            "进口记录",
+            "提单",
+            "importyeti",
+            "customs",
+            "bill of lading",
+            "hs编码",
+            "hs code",
+            "hts",
+        )
+    )
+    if include_customs and not customs_markets:
+        customs_markets = ["us"]
     return {
         "require_website": True,
         "require_linkedin": ("领英" in message) or ("linkedin" in lower),
         "require_email": ("邮箱" in message) or ("email" in lower),
         "require_phone": ("电话" in message) or ("phone" in lower) or ("whatsapp" in lower),
+        "include_ecommerce": include_ecommerce,
+        "include_customs": include_customs,
+        "customs_markets": customs_markets,
         "target_count": target_count,
         "max_candidates": max(60, min(500, target_count * 4)),
         "max_search_pages": max(6, min(40, (target_count + 4) // 5)),
@@ -380,14 +417,30 @@ def _rule_parse_user_command(message: str) -> dict[str, Any]:
     }
 
 
-def _normalize_requirements(requirements: Any) -> dict[str, Any]:
+def _normalize_requirements(requirements: Any, message: str | None = None) -> dict[str, Any]:
     requirements = requirements if isinstance(requirements, dict) else {}
     target_count = _clamp_int(requirements.get("target_count"), 30, 5, 200)
+    from app.services.customs_buyer_discovery_service import normalize_customs_markets
+
+    include_ecommerce = bool(requirements.get("include_ecommerce", False))
+    customs_markets = normalize_customs_markets(requirements.get("customs_markets"))
+    include_customs = bool(requirements.get("include_customs", False)) or bool(customs_markets)
+    if message and (not include_ecommerce or not include_customs):
+        hinted = _extract_requirements(message)
+        include_ecommerce = include_ecommerce or bool(hinted.get("include_ecommerce"))
+        if not customs_markets:
+            customs_markets = normalize_customs_markets(hinted.get("customs_markets"))
+        include_customs = include_customs or bool(hinted.get("include_customs")) or bool(customs_markets)
+    if include_customs and not customs_markets:
+        customs_markets = ["us"]
     return {
         "require_website": bool(requirements.get("require_website", True)),
         "require_linkedin": bool(requirements.get("require_linkedin", False)),
         "require_email": bool(requirements.get("require_email", False)),
         "require_phone": bool(requirements.get("require_phone", False)),
+        "include_ecommerce": include_ecommerce,
+        "include_customs": include_customs,
+        "customs_markets": customs_markets,
         "target_count": target_count,
         "max_candidates": _clamp_int(requirements.get("max_candidates"), max(60, target_count * 4), 20, 500),
         "max_search_pages": _clamp_int(requirements.get("max_search_pages"), 12, 1, 80),
@@ -437,7 +490,7 @@ def _normalize_llm_result(message: str, llm_result: dict[str, Any]) -> dict[str,
         "buyer_types": buyer_types,
         "company_type_rule": " ".join(buyer_types),
         "source_engine": str(llm_result.get("source_engine") or "dataforseo").strip().lower(),
-        "requirements": _normalize_requirements(llm_result.get("requirements")),
+        "requirements": _normalize_requirements(llm_result.get("requirements"), message=message),
         "search_config": search_config,
         "keyword": keyword,
         "parse_mode": "llm",
@@ -462,6 +515,9 @@ def _default_requirements() -> dict[str, Any]:
         "require_linkedin": False,
         "require_email": False,
         "require_phone": False,
+        "include_ecommerce": False,
+        "include_customs": False,
+        "customs_markets": [],
         "target_count": 30,
         "max_candidates": 120,
         "max_search_pages": 12,
@@ -720,27 +776,53 @@ def get_discovery_task_list(
 
 
 
+def _website_has_contact(row: DiscoveredWebsite) -> bool:
+    return bool(
+        (getattr(row, "contact_email", None) or "").strip()
+        or (getattr(row, "contact_phone", None) or "").strip()
+        or (getattr(row, "contact_whatsapp", None) or "").strip()
+    )
+
+
+def _serialize_discovered_company(row: DiscoveredWebsite) -> dict[str, Any]:
+    email = (getattr(row, "contact_email", None) or "").strip() or None
+    phone = (getattr(row, "contact_phone", None) or "").strip() or None
+    whatsapp = (getattr(row, "contact_whatsapp", None) or "").strip() or None
+    return {
+        "id": row.id,
+        "domain": getattr(row, "domain", "") or "",
+        "title": getattr(row, "title", "") or "",
+        "candidate_url": getattr(row, "candidate_url", "") or "",
+        "is_selected": int(getattr(row, "is_selected", 0) or 0),
+        "confidence_score": int(getattr(row, "confidence_score", 0) or 0),
+        "contact_email": email,
+        "contact_phone": phone,
+        "contact_whatsapp": whatsapp,
+        "has_contact": bool(email or phone or whatsapp),
+        "created_at": str(getattr(row, "created_at", "") or ""),
+    }
+
+
 def _get_recent_discovered_companies(db: Session, task_id: int, limit: int = 20) -> list[dict[str, Any]]:
     rows = (
         db.query(DiscoveredWebsite)
         .filter(DiscoveredWebsite.task_id == task_id)
         .order_by(DiscoveredWebsite.id.desc())
-        .limit(limit)
+        .limit(max(limit * 3, 60))
         .all()
     )
 
-    result: list[dict[str, Any]] = []
-    for row in rows:
-        result.append({
-            "id": row.id,
-            "domain": getattr(row, "domain", "") or "",
-            "title": getattr(row, "title", "") or "",
-            "candidate_url": getattr(row, "candidate_url", "") or "",
-            "is_selected": int(getattr(row, "is_selected", 0) or 0),
-            "confidence_score": int(getattr(row, "confidence_score", 0) or 0),
-            "created_at": str(getattr(row, "created_at", "") or ""),
-        })
-    return result
+    # Prefer selected + reachable contact first for chat delivery.
+    rows_sorted = sorted(
+        rows,
+        key=lambda r: (
+            0 if _website_has_contact(r) else 1,
+            0 if int(getattr(r, "is_selected", 0) or 0) == 1 else 1,
+            -int(getattr(r, "confidence_score", 0) or 0),
+            -int(getattr(r, "id", 0) or 0),
+        ),
+    )
+    return [_serialize_discovered_company(row) for row in rows_sorted[:limit]]
 
 
 def get_discovery_task_detail(db: Session, task_id: int) -> dict[str, Any]:
@@ -769,16 +851,23 @@ def get_discovery_task_detail(db: Session, task_id: int) -> dict[str, Any]:
         .count()
     )
 
+    companies = _get_recent_discovered_companies(
+        db=db,
+        task_id=task_id,
+        limit=30,
+    )
+    contact_leads = [c for c in companies if c.get("has_contact")]
+
     data = _serialize_discovery_task(task)
     data["total_found"] = max(int(data.get("total_found") or 0), discovered_count)
     data["total_parsed"] = max(int(data.get("total_parsed") or 0), selected_count)
-    data["recent_discovered_companies"] = _get_recent_discovered_companies(
-        db=db,
-        task_id=task_id,
-        limit=20,
-    )
+    data["recent_discovered_companies"] = companies
+    data["contact_leads"] = contact_leads
+    data["contact_lead_count"] = len(contact_leads)
     if discovered_count and not data.get("latest_message"):
-        data["latest_message"] = f"候选站累计 {discovered_count} 个"
+        data["latest_message"] = (
+            f"候选站累计 {discovered_count} 个，可联系 {len(contact_leads)} 家"
+        )
     return data
 
 

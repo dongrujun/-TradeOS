@@ -105,6 +105,39 @@ body.tradeos-embedded[data-tradeos-shell="always"] > #app {
   background: #0f9f6e;
   color: #fff;
 }
+.ws-chat__hint {
+  margin-top: 8px;
+  color: #6b7380;
+  font-size: 12px;
+}
+.ws-lead-list {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+.ws-lead {
+  padding: 8px 10px;
+  border: 1px solid #dfe7ec;
+  border-radius: 10px;
+  background: #fff;
+}
+.ws-lead__name {
+  font-weight: 700;
+  color: #1c2b33;
+}
+.ws-lead__meta {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.ws-lead__meta a {
+  color: #0b6e6e;
+}
+.ws-lead__contact {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #0a5c40;
+  font-weight: 600;
+}
 .ws-agent__composer {
   display: grid;
   gap: 10px;
@@ -204,7 +237,7 @@ body.tradeos-embedded[data-tradeos-shell="always"] > #app {
 }
 .ws-kpi-row {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
 }
@@ -215,6 +248,14 @@ body.tradeos-embedded[data-tradeos-shell="always"] > #app {
   background: #f7f9fb;
   display: grid;
   gap: 4px;
+}
+.ws-kpi--wallet {
+  background: #eef7f4;
+  border-color: #cfe6dc;
+}
+.ws-kpi--wallet strong {
+  font-size: 15px;
+  color: #0a5c40;
 }
 .ws-kpi span {
   font-size: 11px;

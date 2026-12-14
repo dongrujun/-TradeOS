@@ -1,13 +1,11 @@
 """Enterprise discovery search-pipeline settings (no third-party secrets in DB)."""
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.tables import DISCOVERY_SETTINGS
 
 ALLOWED_ENGINES = ("dataforseo", "brightdata")
@@ -23,6 +21,9 @@ DEFAULTS: dict[str, Any] = {
     "max_ai_reviews": 60,
     "use_ai_review": True,
     "billing_enabled": True,
+    "include_ecommerce": False,
+    "include_customs": False,
+    "customs_markets": [],
 }
 
 
@@ -61,15 +62,9 @@ def _norm_engine(value: Any, default: str | None = None, allow_empty: bool = Fal
 
 
 def platform_key_status() -> dict[str, bool]:
-    dfs_login = os.getenv("DATAFORSEO_LOGIN", "").strip()
-    dfs_password = os.getenv("DATAFORSEO_PASSWORD", "").strip()
-    return {
-        "dataforseo_configured": bool(dfs_login and dfs_password),
-        "brightdata_configured": bool(
-            (settings.BRIGHTDATA_API_KEY or "").strip()
-            and (settings.BRIGHTDATA_ZONE or "").strip()
-        ),
-    }
+    from app.services.platform_serp_credentials import platform_key_status as _status
+
+    return _status()
 
 
 def _row_to_dict(row: Any) -> dict[str, Any]:
@@ -91,9 +86,24 @@ def _row_to_dict(row: Any) -> dict[str, Any]:
         "max_ai_reviews": _clamp_int(get("max_ai_reviews"), 60, 0, 300),
         "use_ai_review": _as_bool(get("use_ai_review"), True),
         "billing_enabled": _as_bool(get("billing_enabled"), True),
+        "include_ecommerce": _as_bool(get("include_ecommerce"), False),
+        "include_customs": _as_bool(get("include_customs"), False),
+        "customs_markets": _parse_customs_markets(
+            get("customs_markets"),
+            include_customs=_as_bool(get("include_customs"), False),
+        ),
         "updated_at": str(get("updated_at") or "") or None,
         "updated_by": (str(get("updated_by") or "").strip() or None),
     }
+
+
+def _parse_customs_markets(value: Any, include_customs: bool = False) -> list[str]:
+    from app.services.customs_buyer_discovery_service import normalize_customs_markets
+
+    markets = normalize_customs_markets(value)
+    if markets:
+        return markets
+    return ["us"] if include_customs else []
 
 
 def ensure_settings_row(db: Session) -> None:
@@ -137,7 +147,8 @@ def get_discovery_settings(db: Session) -> dict[str, Any]:
             f"""
             SELECT primary_engine, fallback_engine, enable_dataforseo, enable_brightdata,
                    max_search_pages, max_candidates, max_ai_reviews, use_ai_review,
-                   billing_enabled, updated_at, updated_by
+                   billing_enabled, include_ecommerce, include_customs, customs_markets,
+                   updated_at, updated_by
               FROM dbo.{DISCOVERY_SETTINGS}
              WHERE id = :id
             """
@@ -145,22 +156,35 @@ def get_discovery_settings(db: Session) -> dict[str, Any]:
         {"id": SETTINGS_ROW_ID},
     ).first()
     cfg = _row_to_dict(row)
+    # Keep bool and list in sync for older clients.
+    cfg["include_customs"] = bool(cfg.get("customs_markets"))
     keys = platform_key_status()
-    from app.services.discovery_billing_service import quote_wallet
+    # Settings GET stays fast: read enterprise-DB snapshot only.
+    # Live ERP quote is on GET /api/discovery/wallet (刷新余额).
+    from app.services.ai_wallet_snapshot_service import read_ai_wallet_snapshot
+    from app.services.customs_buyer_discovery_service import (
+        importyeti_portal,
+        list_customs_markets,
+    )
 
-    wallet = quote_wallet()
+    snap = read_ai_wallet_snapshot(db) or {}
+    markets_catalog = list_customs_markets()
+
     return {
         **cfg,
         "platform_keys": keys,
-        "serp_per_call_yuan": wallet.get("perCallYuan"),
+        "customs_provider": importyeti_portal(),
+        "customs_markets_catalog": markets_catalog,
+        "serp_per_call_yuan": snap.get("per_call_yuan"),
         "wallet": {
-            "available_minor": wallet.get("availableMinor"),
-            "currency": wallet.get("currency") or "CNY",
-            "billing_ready": bool(wallet.get("billingReady")),
-            "price_ready": bool(wallet.get("priceReady")),
-            "price_error": wallet.get("priceError"),
-            "wallet_unreachable": bool(wallet.get("wallet_unreachable")),
-            "ai_enabled": wallet.get("aiEnabled"),
+            "available_minor": snap.get("available_minor"),
+            "currency": snap.get("currency") or "CNY",
+            "billing_ready": bool(snap.get("billing_ready")),
+            "price_ready": snap.get("per_call_yuan") is not None,
+            "price_error": snap.get("price_error"),
+            "wallet_unreachable": False,
+            "ai_enabled": snap.get("ai_enabled"),
+            "enterprise_snapshot": snap,
         },
         "engines": [
             {
@@ -235,6 +259,31 @@ def update_discovery_settings(
     billing_enabled = _as_bool(
         payload.get("billing_enabled", current.get("billing_enabled", True)), True
     )
+    include_ecommerce = _as_bool(
+        payload.get("include_ecommerce", current.get("include_ecommerce", False)), False
+    )
+    from app.services.customs_buyer_discovery_service import (
+        markets_to_storage,
+        normalize_customs_markets,
+        provider_configured,
+    )
+
+    if "customs_markets" in payload:
+        customs_markets = normalize_customs_markets(payload.get("customs_markets"))
+    elif "include_customs" in payload:
+        if _as_bool(payload.get("include_customs"), False):
+            customs_markets = normalize_customs_markets(current.get("customs_markets")) or ["us"]
+        else:
+            customs_markets = []
+    else:
+        customs_markets = normalize_customs_markets(current.get("customs_markets"))
+        if not customs_markets and current.get("include_customs"):
+            customs_markets = ["us"]
+
+    # Drop markets without provider key (tenant cannot enable what platform didn't configure).
+    customs_markets = [m for m in customs_markets if provider_configured(m)]
+    include_customs = bool(customs_markets)
+    customs_markets_s = markets_to_storage(customs_markets) or None
 
     db.execute(
         text(
@@ -249,6 +298,9 @@ def update_discovery_settings(
                    max_ai_reviews = :max_ai_reviews,
                    use_ai_review = :use_ai_review,
                    billing_enabled = :billing_enabled,
+                   include_ecommerce = :include_ecommerce,
+                   include_customs = :include_customs,
+                   customs_markets = :customs_markets,
                    updated_at = SYSUTCDATETIME(),
                    updated_by = :updated_by
              WHERE id = :id
@@ -265,6 +317,9 @@ def update_discovery_settings(
             "max_ai_reviews": max_ai_reviews,
             "use_ai_review": 1 if use_ai_review else 0,
             "billing_enabled": 1 if billing_enabled else 0,
+            "include_ecommerce": 1 if include_ecommerce else 0,
+            "include_customs": 1 if include_customs else 0,
+            "customs_markets": customs_markets_s,
             "updated_by": (updated_by or "")[:120] or None,
         },
     )
@@ -322,6 +377,25 @@ def merge_requirements_with_settings(
         req["max_ai_reviews"] = cfg.get("max_ai_reviews", 60)
     if "use_ai_review" not in req:
         req["use_ai_review"] = bool(cfg.get("use_ai_review", True))
+    # Task-level include_* wins; else enterprise default (off).
+    if "include_ecommerce" not in req or req.get("include_ecommerce") is None:
+        req["include_ecommerce"] = bool(cfg.get("include_ecommerce", False))
+    else:
+        req["include_ecommerce"] = _as_bool(req.get("include_ecommerce"), False)
+    from app.services.customs_buyer_discovery_service import normalize_customs_markets
+
+    if "customs_markets" in req and req.get("customs_markets") is not None:
+        req["customs_markets"] = normalize_customs_markets(req.get("customs_markets"))
+    elif cfg.get("customs_markets"):
+        req["customs_markets"] = normalize_customs_markets(cfg.get("customs_markets"))
+    elif "include_customs" not in req or req.get("include_customs") is None:
+        req["customs_markets"] = ["us"] if cfg.get("include_customs") else []
+    else:
+        req["customs_markets"] = (
+            normalize_customs_markets(req.get("customs_markets"))
+            or (["us"] if _as_bool(req.get("include_customs"), False) else [])
+        )
+    req["include_customs"] = bool(req.get("customs_markets"))
     # Prefer enterprise budget as ceiling when both present
     req["max_search_pages"] = min(
         _clamp_int(req.get("max_search_pages"), 12, 1, 80),

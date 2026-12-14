@@ -313,6 +313,7 @@ def discover_customers_by_keyword(
             "contact_role": getattr(row, "contact_role", None),
             "email": getattr(row, "email", None),
             "phone": getattr(row, "phone", None),
+            "whatsapp": getattr(row, "whatsapp", None),
             "linkedin_url": getattr(row, "linkedin_url", None),
             "source": getattr(row, "source", None),
             "priority": getattr(row, "priority", None),

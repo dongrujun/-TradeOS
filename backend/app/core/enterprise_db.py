@@ -223,6 +223,56 @@ def _ensure_discovery_settings_table(eng) -> None:
         ALTER TABLE dbo.{DISCOVERY_SETTINGS} ADD billing_enabled INT NOT NULL
             CONSTRAINT DF_{DISCOVERY_SETTINGS}_bill DEFAULT 1;
     END
+    IF COL_LENGTH(N'dbo.{DISCOVERY_SETTINGS}', N'dataforseo_login_enc') IS NULL
+        ALTER TABLE dbo.{DISCOVERY_SETTINGS} ADD dataforseo_login_enc NVARCHAR(MAX) NULL;
+    IF COL_LENGTH(N'dbo.{DISCOVERY_SETTINGS}', N'dataforseo_password_enc') IS NULL
+        ALTER TABLE dbo.{DISCOVERY_SETTINGS} ADD dataforseo_password_enc NVARCHAR(MAX) NULL;
+    IF COL_LENGTH(N'dbo.{DISCOVERY_SETTINGS}', N'brightdata_api_token_enc') IS NULL
+        ALTER TABLE dbo.{DISCOVERY_SETTINGS} ADD brightdata_api_token_enc NVARCHAR(MAX) NULL;
+    IF COL_LENGTH(N'dbo.{DISCOVERY_SETTINGS}', N'brightdata_zone') IS NULL
+        ALTER TABLE dbo.{DISCOVERY_SETTINGS} ADD brightdata_zone NVARCHAR(200) NULL;
+    IF COL_LENGTH(N'dbo.{DISCOVERY_SETTINGS}', N'model_configuration_id') IS NULL
+        ALTER TABLE dbo.{DISCOVERY_SETTINGS} ADD model_configuration_id NVARCHAR(100) NULL;
+    IF COL_LENGTH(N'dbo.{DISCOVERY_SETTINGS}', N'include_ecommerce') IS NULL
+    BEGIN
+        ALTER TABLE dbo.{DISCOVERY_SETTINGS} ADD include_ecommerce INT NOT NULL
+            CONSTRAINT DF_{DISCOVERY_SETTINGS}_ecom DEFAULT 0;
+    END
+    IF COL_LENGTH(N'dbo.{DISCOVERY_SETTINGS}', N'include_customs') IS NULL
+    BEGIN
+        ALTER TABLE dbo.{DISCOVERY_SETTINGS} ADD include_customs INT NOT NULL
+            CONSTRAINT DF_{DISCOVERY_SETTINGS}_customs DEFAULT 0;
+    END
+    IF COL_LENGTH(N'dbo.{DISCOVERY_SETTINGS}', N'customs_markets') IS NULL
+    BEGIN
+        ALTER TABLE dbo.{DISCOVERY_SETTINGS} ADD customs_markets NVARCHAR(120) NULL;
+    END
+    """
+    with eng.begin() as conn:
+        conn.execute(text(ddl))
+
+
+def _ensure_ai_wallet_table(eng) -> None:
+    """Enterprise-DB snapshot of ERP AI wallet (for query / 找客户页展示)."""
+    from app.core.tables import AI_WALLET
+
+    ddl = f"""
+    IF OBJECT_ID(N'dbo.{AI_WALLET}', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.{AI_WALLET} (
+            id INT NOT NULL CONSTRAINT PK_{AI_WALLET} PRIMARY KEY,
+            available_minor BIGINT NOT NULL CONSTRAINT DF_{AI_WALLET}_avail DEFAULT (0),
+            currency NVARCHAR(8) NOT NULL CONSTRAINT DF_{AI_WALLET}_ccy DEFAULT (N'CNY'),
+            per_call_yuan DECIMAL(18,6) NULL,
+            billing_ready INT NOT NULL CONSTRAINT DF_{AI_WALLET}_ready DEFAULT (0),
+            ai_enabled INT NULL,
+            price_error NVARCHAR(500) NULL,
+            synced_at DATETIME2 NULL,
+            source NVARCHAR(40) NULL
+        );
+        INSERT INTO dbo.{AI_WALLET} (id, available_minor, currency, billing_ready, synced_at, source)
+        VALUES (1, 0, N'CNY', 0, NULL, N'init');
+    END
     """
     with eng.begin() as conn:
         conn.execute(text(ddl))
@@ -238,6 +288,10 @@ def ensure_trade_schema(company_code: str) -> None:
         _ensure_discovery_settings_table(eng)
     except Exception as exc:
         logger.warning("ensure discovery_settings failed company=%s: %s", code, exc)
+    try:
+        _ensure_ai_wallet_table(eng)
+    except Exception as exc:
+        logger.warning("ensure ai_wallet failed company=%s: %s", code, exc)
 
     with _lock:
         if code in _schema_ready:
@@ -247,7 +301,28 @@ def ensure_trade_schema(company_code: str) -> None:
 
     Base.metadata.create_all(bind=eng)
     # trade_app_users / action logs + CRM raw-SQL columns beyond ORM
-    from app.core.tables import APP_USERS, USER_ACTION_LOGS, CUSTOMERS
+    from app.core.tables import APP_USERS, USER_ACTION_LOGS, CUSTOMERS, DISCOVERED_WEBSITES
+
+    extra_discovered_cols = [
+        ("contact_email", "NVARCHAR(255) NULL"),
+        ("contact_phone", "NVARCHAR(80) NULL"),
+        ("contact_whatsapp", "NVARCHAR(80) NULL"),
+    ]
+    for col, typ in extra_discovered_cols:
+        try:
+            with eng.begin() as conn:
+                conn.execute(
+                    text(
+                        f"""
+                        IF COL_LENGTH('dbo.{DISCOVERED_WEBSITES}', '{col}') IS NULL
+                        BEGIN
+                            ALTER TABLE dbo.{DISCOVERED_WEBSITES} ADD [{col}] {typ};
+                        END
+                        """
+                    )
+                )
+        except Exception as exc:
+            logger.warning("ensure %s.%s failed company=%s: %s", DISCOVERED_WEBSITES, col, code, exc)
 
     extra_customer_cols = [
         ("contact_name", "NVARCHAR(120) NULL"),

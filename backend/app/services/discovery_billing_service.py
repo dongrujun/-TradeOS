@@ -20,10 +20,14 @@ class DiscoveryBillingError(Exception):
 
 
 def _billing_base() -> str:
-    return (
+    base = (
         (os.getenv("TRADEOS_DISCOVERY_BILLING_URL") or "").strip()
         or (settings.ERP_API_BASE or "").strip()
     ).rstrip("/")
+    # ERP_API_BASE 常带 /api；计费 path 已含 /api/...
+    if base.lower().endswith("/api"):
+        base = base[:-4].rstrip("/")
+    return base
 
 
 def _internal_key() -> str:
@@ -41,6 +45,8 @@ def make_request_key(task_id: int | str, engine: str, page_index: int) -> str:
 
 
 def _post(path: str, body: dict[str, Any], timeout: float = 30.0) -> dict[str, Any]:
+    import time
+
     base = _billing_base()
     key = _internal_key()
     if not base or not key:
@@ -49,32 +55,39 @@ def _post(path: str, body: dict[str, Any], timeout: float = 30.0) -> dict[str, A
             code="TRADEOS_DISCOVERY_UNCONFIGURED",
             status=503,
         )
-    url = f"{base}{path}"
+    url = f"{base}{path if path.startswith('/') else '/' + path}"
     # ERP CSRF 白名单以 a.hx268.com 为准；勿用 127.0.0.1 作 Origin（易 403）
     origin = "http://a.hx268.com"
-    with httpx.Client(timeout=timeout, follow_redirects=True) as client:
-        resp = client.post(
-            url,
-            headers={
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "X-Internal-Key": key,
-                "Origin": origin,
-                "Referer": origin + "/",
-            },
-            json=body,
-        )
-    raw = (resp.text or "")[:800]
-    try:
-        data = resp.json()
-    except Exception:
-        data = {"message": raw or f"HTTP {resp.status_code}"}
-    if resp.status_code >= 400:
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "X-Internal-Key": key,
+        "Origin": origin,
+        "Referer": origin + "/",
+    }
+    last_status = 0
+    raw = ""
+    data: Any = None
+    # IIS 偶发 502：短重试
+    for attempt in range(4):
+        with httpx.Client(timeout=timeout, follow_redirects=True) as client:
+            resp = client.post(url, headers=headers, json=body)
+        last_status = resp.status_code
+        raw = (resp.text or "")[:800]
+        try:
+            data = resp.json()
+        except Exception:
+            data = {"message": raw or f"HTTP {resp.status_code}"}
+        if resp.status_code in (502, 503, 504) and attempt < 3:
+            time.sleep(0.4 * (attempt + 1))
+            continue
+        break
+    if last_status >= 400:
         code = str((data or {}).get("code") or "BILLING_HTTP")
-        msg = str((data or {}).get("message") or raw or f"HTTP {resp.status_code}")
+        msg = str((data or {}).get("message") or raw or f"HTTP {last_status}")
         if "非法请求来源" in msg or "非法请求来源" in raw:
             code = "CSRF"
-        raise DiscoveryBillingError(msg, code=code, status=resp.status_code)
+        raise DiscoveryBillingError(msg, code=code, status=last_status)
     return data if isinstance(data, dict) else {"data": data}
 
 
@@ -168,7 +181,7 @@ def charge_serp_page(
     if not code:
         raise DiscoveryBillingError("缺少企业代码，无法扣费", code="COMPANY_REQUIRED")
     request_key = make_request_key(task_id, engine, page_index)
-    return _post(
+    result = _post(
         "/api/internal/tradeos-discovery/charge",
         {
             "companyCode": code,
@@ -179,3 +192,17 @@ def charge_serp_page(
             "userCode": (user_code or "")[:64] or None,
         },
     )
+    # Best-effort: refresh enterprise-DB snapshot after charge
+    try:
+        from app.core.enterprise_db import open_enterprise_session
+        from app.services.ai_wallet_snapshot_service import upsert_ai_wallet_snapshot
+
+        bal = result.get("balanceAfterMinor")
+        live = quote_wallet(code)
+        if bal is not None and live.get("availableMinor") is None:
+            live["availableMinor"] = bal
+        with open_enterprise_session(code) as edb:
+            upsert_ai_wallet_snapshot(edb, live)
+    except Exception:
+        pass
+    return result

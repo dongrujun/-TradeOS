@@ -7,7 +7,7 @@
   <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./assets/css/base.css" />
   <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-embed6" />
-  <link rel="stylesheet" href="./assets/pages/discovery-settings/discovery-settings.css?v=20261214-ds2" />
+  <link rel="stylesheet" href="./assets/pages/discovery-settings/discovery-settings.css?v=20261214-ds8" />
   <script src="./assets/common/js/tradeos-public-base.js?v=20261214-linux1"></script>
   <script src="./assets/common/js/hx-session.js?v=20261214-vanilla"></script>
   <script src="./assets/pages/workspace/erp-embed-boot.js?v=20261214-embed6"></script>
@@ -24,11 +24,17 @@
   <div class="ds-shell">
     <header class="ds-header">
       <h1>找客户设置</h1>
-      <p>配置搜索主链路与备用链路、预算上限。第三方 API 密钥由平台统一配置，不在此录入。</p>
+      <p>配置搜索主链路与备用链路、预算上限。第三方 API 密钥由企业管理库统一配置，不在此录入。</p>
     </header>
 
     <section id="dsStatus" class="ds-status" aria-live="polite">加载中…</section>
-    <section id="dsWallet" class="ds-wallet" hidden></section>
+    <section id="dsWallet" class="ds-wallet" hidden>
+      <div class="ds-wallet__row">
+        <div id="dsWalletText" class="ds-wallet__text"></div>
+        <button type="button" id="dsWalletRefresh" class="ds-wallet__refresh">刷新余额</button>
+      </div>
+      <p id="dsWalletSnap" class="ds-wallet__snap" hidden></p>
+    </section>
 
     <form id="dsForm" class="ds-form" hidden>
       <fieldset>
@@ -38,6 +44,33 @@
           <span>启用搜索扣费（与开单/助手同一 AI 余额）</span>
         </label>
         <p class="ds-hint">充值请在 ERP「企业服务 / 计费」完成；此处不录入第三方密钥与充值。</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>搜索范围</legend>
+        <label class="ds-check">
+          <input type="checkbox" name="include_ecommerce" id="include_ecommerce" />
+          <span>包含电商平台（Amazon / eBay / Shopify / Etsy / Alibaba 等）</span>
+        </label>
+        <div class="ds-customs">
+          <div class="ds-customs__head">
+            <div class="ds-customs__title">海关市场（按租户自选，未配 Key 不可用）</div>
+            <a id="customsPortalLink" class="ds-customs__link" href="https://www.importyeti.com/yeti-api" target="_blank" rel="noopener noreferrer">申请 ImportYeti API</a>
+          </div>
+          <label class="ds-check">
+            <input type="checkbox" name="customs_us" id="customs_us" data-market="us" />
+            <span>美国进口商</span>
+            <em id="customsKeyUs" class="ds-key">Key：—</em>
+          </label>
+          <label class="ds-check">
+            <input type="checkbox" name="customs_mx" id="customs_mx" data-market="mx" />
+            <span>墨西哥进口商</span>
+            <em id="customsKeyMx" class="ds-key">Key：—</em>
+          </label>
+          <p id="customsPortalHint" class="ds-hint">打开官网申请账号；开通后把 API Key 配到服务器环境变量 IMPORTYETI_API_KEY</p>
+          <p id="customsBillingHint" class="ds-hint">海关按 ImportYeti 积分计费，与 SERP 搜索页分开。其它国家以后可按同样方式加市场。</p>
+        </div>
+        <p class="ds-hint">默认只找独立官网买家。聊天写「电商」或「海关/墨西哥海关」可临时开启对应范围。</p>
       </fieldset>
 
       <fieldset>
@@ -96,6 +129,6 @@
     </form>
   </div>
   <script src="./assets/common/js/auth-fetch.js?v=20261214-vanilla"></script>
-  <script src="./assets/pages/discovery-settings/discovery-settings.js?v=20261214-ds2"></script>
+  <script src="./assets/pages/discovery-settings/discovery-settings.js?v=20261214-ds8"></script>
 </body>
 </html>
