@@ -163,6 +163,11 @@
   cursor: not-allowed;
 }
 
+.erp-btn--push {
+  padding: 2px 8px;
+  min-height: 28px;
+  font-size: 12px;
+}
 .erp-btn--primary {
   border-color: transparent;
   background: var(--to-accent);

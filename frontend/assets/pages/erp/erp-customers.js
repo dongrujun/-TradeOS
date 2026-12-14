@@ -275,10 +275,53 @@
           "<td>" +
           escapeHtml(formatDateTime(row.synced_at)) +
           "</td>" +
+          '<td><button type="button" class="erp-btn erp-btn--push" data-push-cus="' +
+          escapeHtml(row.erp_cus_no || "") +
+          '">确认回写</button></td>' +
           "</tr>"
         );
       })
       .join("");
+
+    el.tableBody.querySelectorAll("[data-push-cus]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var cusNo = btn.getAttribute("data-push-cus") || "";
+        var row = (state.rows || []).find(function (r) {
+          return String(r.erp_cus_no || "") === cusNo;
+        });
+        if (row) pushCustomer(row);
+      });
+    });
+  }
+
+  async function pushCustomer(row) {
+    if (!row || !row.erp_cus_no) return;
+    var ok = window.confirm(
+      "确认把缓存客户写回 ERP？\n\n代码：" +
+        row.erp_cus_no +
+        "\n名称：" +
+        (row.erp_cus_name || "") +
+        "\n\n仅在明确确认后才会调用 ERP /Public/save。"
+    );
+    if (!ok) return;
+    try {
+      var data = await requestJson(API_BASE + "/push-customer", {
+        method: "POST",
+        body: JSON.stringify({
+          confirm: true,
+          erp_cus_no: row.erp_cus_no,
+          erp_cus_name: row.erp_cus_name || row.erp_cus_no,
+          contact_name: row.contact_name || "",
+          phone: row.phone || "",
+          email: row.email || "",
+          country: row.country || "",
+          address: row.address || ""
+        })
+      });
+      showNotice("success", (data && data.message) || "已提交回写 ERP，请在 ERP 侧核对。");
+    } catch (error) {
+      showNotice("error", "回写失败：" + error.message);
+    }
   }
 
   async function fetchStatus() {

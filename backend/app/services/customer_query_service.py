@@ -408,6 +408,13 @@ def get_customers_list(
     if unassigned_only is True and has_owner_columns:
         where_clauses.append("COALESCE(c.owner_name, '') = ''")
 
+    if "tenant_company_code" in customer_columns:
+        from app.core.tenant import tenant_sql_clause
+
+        tenant_sql, tenant_params = tenant_sql_clause("c")
+        where_clauses.append(tenant_sql)
+        params.update(tenant_params)
+
     where_sql = " AND ".join(where_clauses)
 
     base_sql = f"""

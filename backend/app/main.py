@@ -108,6 +108,16 @@ if not _frontend_mounted:
         }
 
 
+@app.on_event("startup")
+def _startup_tenant_schema():
+    try:
+        from app.core.tenant import ensure_tenant_columns
+
+        ensure_tenant_columns()
+    except Exception as exc:
+        logger.warning("tenant schema ensure failed: %s", exc)
+
+
 @app.get("/health")
 def health():
     logger.info("Health check requested")

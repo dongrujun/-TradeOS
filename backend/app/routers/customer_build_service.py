@@ -14,6 +14,14 @@ def build_customer_from_company(db: Session, company_profile_id: int):
     if not company:
         raise ValueError("Company profile not found")
 
+    tenant_company_code = None
+    try:
+        from app.core.tenant import current_tenant_company
+
+        tenant_company_code = current_tenant_company() or None
+    except Exception:
+        tenant_company_code = None
+
     customer = Customer(
         company_name=getattr(company, "company_name", None) or getattr(company, "name", None),
         website=getattr(company, "website", None),
@@ -27,6 +35,7 @@ def build_customer_from_company(db: Session, company_profile_id: int):
         score=0,
         main_products=getattr(company, "main_products", None),
         ai_summary=getattr(company, "ai_summary", None),
+        tenant_company_code=tenant_company_code,
     )
 
     db.add(customer)

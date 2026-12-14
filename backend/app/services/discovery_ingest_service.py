@@ -127,9 +127,18 @@ def _run_deep_scrape(db: Session, candidate_url: str, domain: str) -> dict:
                 continue
 
             raw_page_id = fetch_result["id"]
+            try:
+                from app.services.openai_compat import try_resolve_chat_client
+
+                ai_client, ai_model = try_resolve_chat_client()
+            except Exception:
+                ai_client = None
+                ai_model = None
             parse_result = parse_raw_page_and_save(
                 db=db,
                 raw_page_id=raw_page_id,
+                ai_client=ai_client,
+                ai_model=ai_model,
             )
 
             deep_results["success_count"] += 1
@@ -204,7 +213,16 @@ def ingest_selected_websites(db: Session, task_id: int) -> dict:
                 continue
 
             raw_page_id = fetch_result["id"]
-            parse_result = parse_raw_page_and_save(db=db, raw_page_id=raw_page_id)
+            try:
+                from app.services.openai_compat import try_resolve_chat_client
+
+                ai_client, ai_model = try_resolve_chat_client()
+            except Exception:
+                ai_client = None
+                ai_model = None
+            parse_result = parse_raw_page_and_save(
+                db=db, raw_page_id=raw_page_id, ai_client=ai_client, ai_model=ai_model
+            )
             step_result["parsed_page"] = parse_result
 
             domain = fetch_result["domain"]

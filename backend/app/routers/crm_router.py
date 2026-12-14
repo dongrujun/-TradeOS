@@ -194,6 +194,12 @@ def _build_where(
     if has_phone == 1:
         where.append("COALESCE(c.phone, '') <> ''")
 
+    from app.core.tenant import tenant_sql_clause
+
+    tenant_sql, tenant_params = tenant_sql_clause("c")
+    where.append(tenant_sql)
+    params.update(tenant_params)
+
     return " AND ".join(where), params
 
 
