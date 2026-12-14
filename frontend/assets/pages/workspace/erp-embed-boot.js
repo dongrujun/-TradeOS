@@ -24,7 +24,11 @@
   }
 
   async function exchange() {
-    var resp = await fetch("/api/auth/erp-exchange", {
+    var exchangeUrl =
+      typeof window.tradeosUrl === "function"
+        ? window.tradeosUrl("/api/auth/erp-exchange")
+        : "/api/auth/erp-exchange";
+    var resp = await fetch(exchangeUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json; charset=utf-8", Accept: "application/json" },
       body: JSON.stringify({ ticket: ticket })

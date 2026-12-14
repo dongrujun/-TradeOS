@@ -59,6 +59,14 @@ class Settings:
     # 这里只用于请求头，取白名单中的主机即可（127.0.0.1 / localhost / a.hx268.com）。
     ERP_ORIGIN: str = os.getenv("ERP_ORIGIN", "http://127.0.0.1").strip()
 
+    # Linux edge：把 AI 找客户 API 转到本机 Windows TradeOS worker（空=本机直接执行）
+    TRADEOS_AI_UPSTREAM: str = (
+        os.getenv("TRADEOS_AI_UPSTREAM", "").strip()
+        or os.getenv("TRADEOS_AI_UPSTREAM_URL", "").strip()
+    )
+    # 公网挂载前缀，如 /tradeos（nginx 同域反代时）
+    TRADEOS_PUBLIC_BASE_PATH: str = os.getenv("TRADEOS_PUBLIC_BASE_PATH", "").strip()
+
     @property
     def DATABASE_URL(self) -> str:
         override = os.getenv("DATABASE_URL", "").strip()
@@ -75,9 +83,16 @@ class Settings:
 
     def _mssql_url(self) -> str:
         """mssql+pyodbc 连接串。Windows 集成认证时不写用户名密码。"""
-        server = self.MSSQL_INSTANCE or self.DB_HOST
-        if self.MSSQL_INSTANCE and self.DB_PORT != 1433:
-            server = f"{self.MSSQL_INSTANCE},{self.DB_PORT}"
+        if self.MSSQL_INSTANCE:
+            server = (
+                f"{self.MSSQL_INSTANCE},{self.DB_PORT}"
+                if self.DB_PORT and int(self.DB_PORT) != 1433
+                else self.MSSQL_INSTANCE
+            )
+        elif self.DB_PORT and int(self.DB_PORT) != 1433:
+            server = f"{self.DB_HOST},{self.DB_PORT}"
+        else:
+            server = self.DB_HOST
         parts = [
             f"DRIVER={{{self.ODBC_DRIVER}}}",
             f"SERVER={server}",

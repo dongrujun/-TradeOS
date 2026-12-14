@@ -59,8 +59,11 @@ app.add_middleware(
 )
 
 from app.middleware.embed_context import EmbedContextMiddleware  # noqa: E402
+from app.middleware.ai_upstream import AiUpstreamProxyMiddleware  # noqa: E402
 
 app.add_middleware(EmbedContextMiddleware)
+# Outermost for matching AI routes: Linux edge → Windows worker
+app.add_middleware(AiUpstreamProxyMiddleware)
 
 
 app.include_router(whatsapp_router)
