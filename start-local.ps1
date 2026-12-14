@@ -34,7 +34,8 @@ if (-not $NoBrowser) {
 
 Push-Location $backend
 try {
-    & $python -u -m uvicorn app.main:app --host 127.0.0.1 --port $Port
+    # 0.0.0.0：供 ERP 生产入口 iframe（a.hx268.com:8010）访问；本机仍可用 127.0.0.1:8010
+    & $python -u -m uvicorn app.main:app --host 0.0.0.0 --port $Port
 }
 finally {
     Pop-Location
