@@ -22,7 +22,7 @@ conn = pymysql.connect(
 try:
     with conn.cursor() as cur:
         cur.execute("""
-            UPDATE mail_accounts
+            UPDATE trade_mail_accounts
             SET used_today = 0,
                 updated_at = GETDATE()
             WHERE status = 'active'

@@ -32,13 +32,13 @@ def table_columns(table):
         """, (table,))
         return {r[0] for r in cur.fetchall()}
 
-customer_cols = table_columns("customers")
+customer_cols = table_columns("trade_customers")
 
 call_col = "call_count" if "call_count" in customer_cols else None
 wechat_col = "wechat_count" if "wechat_count" in customer_cols else None
 
 if not call_col and not wechat_col:
-    print("customers 表里没有 call_count / wechat_count，无法回填")
+    print("trade_customers 表里没有 call_count / wechat_count，无法回填")
     raise SystemExit(0)
 
 select_fields = ["id", "company_name"]
@@ -56,12 +56,12 @@ if wechat_col:
 with conn.cursor(pymysql.cursors.DictCursor) as cur:
     cur.execute(f"""
         SELECT {", ".join(select_fields)}
-        FROM customers
+        FROM trade_customers
         WHERE
           {call_col if call_col else "0"} > 0
           {"OR " + wechat_col + " > 0" if wechat_col else ""}
     """)
-    customers = cur.fetchall()
+    trade_customers = cur.fetchall()
 
 def find_user(customer):
     owner_id = customer.get("owner_id")
@@ -73,7 +73,7 @@ def find_user(customer):
         if owner_id:
             cur.execute("""
                 SELECT TOP 1 id, username, display_name, role, status
-                FROM app_users
+                FROM trade_app_users
                 WHERE id = %s
                   AND COALESCE(status, 'active') <> 'deleted'
                 
@@ -85,7 +85,7 @@ def find_user(customer):
         if owner_name:
             cur.execute("""
                 SELECT TOP 1 id, username, display_name, role, status
-                FROM app_users
+                FROM trade_app_users
                 WHERE (display_name = %s OR username = %s)
                   AND COALESCE(status, 'active') <> 'deleted'
                 
@@ -97,7 +97,7 @@ def find_user(customer):
         if last_uid:
             cur.execute("""
                 SELECT TOP 1 id, username, display_name, role, status
-                FROM app_users
+                FROM trade_app_users
                 WHERE id = %s
                   AND COALESCE(status, 'active') <> 'deleted'
                 
@@ -109,7 +109,7 @@ def find_user(customer):
         if last_name:
             cur.execute("""
                 SELECT TOP 1 id, username, display_name, role, status
-                FROM app_users
+                FROM trade_app_users
                 WHERE (display_name = %s OR username = %s)
                   AND COALESCE(status, 'active') <> 'deleted'
                 
@@ -151,7 +151,7 @@ inserted_phone = 0
 inserted_wechat = 0
 skipped = []
 
-for c in customers:
+for c in trade_customers:
     customer_id = int(c["id"])
     user = find_user(c)
 
