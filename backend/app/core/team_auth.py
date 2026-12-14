@@ -271,10 +271,10 @@ def insert_action_log(
     action_result: Optional[str] = None,
     remark: Optional[str] = None,
 ):
-    if not table_exists(db, "user_action_logs"):
+    if not table_exists(db, "trade_user_action_logs"):
         return
 
-    cols = table_columns(db, "user_action_logs")
+    cols = table_columns(db, "trade_user_action_logs")
     data = {
         "user_id": user.get("id"),
         "user_name": user.get("display_name") or user.get("username"),
@@ -293,7 +293,7 @@ def insert_action_log(
 
     keys = list(data.keys())
     sql = f"""
-        INSERT INTO user_action_logs ({", ".join(keys)})
+        INSERT INTO trade_user_action_logs ({", ".join(keys)})
         VALUES ({", ".join(":" + k for k in keys)})
     """
     db.execute(text(sql), data)

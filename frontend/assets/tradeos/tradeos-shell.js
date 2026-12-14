@@ -209,9 +209,30 @@
     document.body.classList.toggle('tradeos-shell-visible', !!visible);
   }
 
+  function isEmbedded() {
+    try {
+      if (document.documentElement.classList.contains('tradeos-embedded')) return true;
+      if (document.body && document.body.classList.contains('tradeos-embedded')) return true;
+      const q = new URLSearchParams(location.search || '');
+      return q.get('embedded') === '1' || !!(q.get('erp_ticket') || '').trim();
+    } catch (_) {
+      return false;
+    }
+  }
+
   function init() {
     document.body.classList.add('tradeos-ui');
-    createShell();
+    // ERP 系统菜单已挂各功能入口：嵌入态不再渲染 TradeOS 自带侧栏
+    if (!isEmbedded()) {
+      createShell();
+      updateShellVisibility();
+      window.setInterval(updateShellVisibility, 1500);
+    } else {
+      document.documentElement.classList.add('tradeos-embedded');
+      document.body.classList.add('tradeos-embedded');
+      document.body.classList.remove('tradeos-shell-visible');
+      document.body.removeAttribute('data-tradeos-shell');
+    }
     ensureToastHost();
     installShortcuts();
     installNetworkStatus();
@@ -219,10 +240,6 @@
     window.alert = function(message) {
       window.TradeOSToast?.(message, 'info', 4200);
     };
-    updateShellVisibility();
-    const observer = new MutationObserver(updateShellVisibility);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
-    window.setInterval(updateShellVisibility, 1000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });

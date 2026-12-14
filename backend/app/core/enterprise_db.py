@@ -191,21 +191,100 @@ def get_enterprise_sessionmaker(company_code: str):
         return _cache[company_code.strip()][1]
 
 
+def _ensure_discovery_settings_table(eng) -> None:
+    """Additive: always safe to re-run (new installs + hot updates)."""
+    from app.core.tables import DISCOVERY_SETTINGS
+
+    ddl = f"""
+    IF OBJECT_ID(N'dbo.{DISCOVERY_SETTINGS}', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.{DISCOVERY_SETTINGS} (
+            id INT NOT NULL CONSTRAINT PK_{DISCOVERY_SETTINGS} PRIMARY KEY,
+            primary_engine NVARCHAR(32) NOT NULL CONSTRAINT DF_{DISCOVERY_SETTINGS}_primary DEFAULT N'dataforseo',
+            fallback_engine NVARCHAR(32) NULL CONSTRAINT DF_{DISCOVERY_SETTINGS}_fallback DEFAULT N'brightdata',
+            enable_dataforseo INT NOT NULL CONSTRAINT DF_{DISCOVERY_SETTINGS}_en_dfs DEFAULT 1,
+            enable_brightdata INT NOT NULL CONSTRAINT DF_{DISCOVERY_SETTINGS}_en_bd DEFAULT 1,
+            max_search_pages INT NOT NULL CONSTRAINT DF_{DISCOVERY_SETTINGS}_pages DEFAULT 12,
+            max_candidates INT NOT NULL CONSTRAINT DF_{DISCOVERY_SETTINGS}_cand DEFAULT 120,
+            max_ai_reviews INT NOT NULL CONSTRAINT DF_{DISCOVERY_SETTINGS}_ai DEFAULT 60,
+            use_ai_review INT NOT NULL CONSTRAINT DF_{DISCOVERY_SETTINGS}_use_ai DEFAULT 1,
+            billing_enabled INT NOT NULL CONSTRAINT DF_{DISCOVERY_SETTINGS}_bill DEFAULT 1,
+            updated_at DATETIME2 NULL,
+            updated_by NVARCHAR(120) NULL
+        );
+        INSERT INTO dbo.{DISCOVERY_SETTINGS}
+            (id, primary_engine, fallback_engine, enable_dataforseo, enable_brightdata,
+             max_search_pages, max_candidates, max_ai_reviews, use_ai_review, billing_enabled, updated_at)
+        VALUES
+            (1, N'dataforseo', N'brightdata', 1, 1, 12, 120, 60, 1, 1, SYSUTCDATETIME());
+    END
+    IF COL_LENGTH(N'dbo.{DISCOVERY_SETTINGS}', N'billing_enabled') IS NULL
+    BEGIN
+        ALTER TABLE dbo.{DISCOVERY_SETTINGS} ADD billing_enabled INT NOT NULL
+            CONSTRAINT DF_{DISCOVERY_SETTINGS}_bill DEFAULT 1;
+    END
+    """
+    with eng.begin() as conn:
+        conn.execute(text(ddl))
+
+
 def ensure_trade_schema(company_code: str) -> None:
     """Create trade_* tables on enterprise DB if missing (idempotent)."""
     code = (company_code or "").strip()
     if not code:
         return
+    eng = get_enterprise_engine(code)
+    try:
+        _ensure_discovery_settings_table(eng)
+    except Exception as exc:
+        logger.warning("ensure discovery_settings failed company=%s: %s", code, exc)
+
     with _lock:
         if code in _schema_ready:
             return
-    eng = get_enterprise_engine(code)
     from app.core.database import Base
     import app.models  # noqa: F401 — register mappers
 
     Base.metadata.create_all(bind=eng)
-    # trade_app_users may be raw SQL only — ensure via DDL
-    from app.core.tables import APP_USERS
+    # trade_app_users / action logs + CRM raw-SQL columns beyond ORM
+    from app.core.tables import APP_USERS, USER_ACTION_LOGS, CUSTOMERS
+
+    extra_customer_cols = [
+        ("contact_name", "NVARCHAR(120) NULL"),
+        ("contact_role", "NVARCHAR(120) NULL"),
+        ("contact_department", "NVARCHAR(120) NULL"),
+        ("discovery_task_id", "BIGINT NULL"),
+        ("discovery_task_keyword", "NVARCHAR(255) NULL"),
+        ("discovery_task_user_id", "BIGINT NULL"),
+        ("discovery_task_user_name", "NVARCHAR(120) NULL"),
+        ("assign_status", "NVARCHAR(50) NULL"),
+        ("transferable", "INT NULL"),
+        ("is_official_site", "INT NULL"),
+        ("root_domain", "NVARCHAR(255) NULL"),
+        ("source_page_type", "NVARCHAR(80) NULL"),
+        ("customs_query_name", "NVARCHAR(255) NULL"),
+        ("company_name_raw", "NVARCHAR(255) NULL"),
+        ("company_name_normalized", "NVARCHAR(255) NULL"),
+        ("company_name_confidence", "FLOAT NULL"),
+        ("company_name_guard_status", "NVARCHAR(50) NULL"),
+        ("company_name_guard_notes", "NVARCHAR(MAX) NULL"),
+        ("website_guard_status", "NVARCHAR(50) NULL"),
+        ("last_phone_result", "NVARCHAR(100) NULL"),
+        ("last_wechat_result", "NVARCHAR(100) NULL"),
+        ("last_action_by_user_id", "BIGINT NULL"),
+        ("last_action_by_user_name", "NVARCHAR(120) NULL"),
+    ]
+    alter_bits = []
+    for col, typ in extra_customer_cols:
+        alter_bits.append(
+            f"""
+            IF COL_LENGTH('dbo.{CUSTOMERS}', '{col}') IS NULL
+            BEGIN
+                ALTER TABLE dbo.{CUSTOMERS} ADD [{col}] {typ};
+            END
+            """
+        )
+    alters = "\n".join(alter_bits)
 
     ddl = f"""
     IF OBJECT_ID(N'dbo.{APP_USERS}', N'U') IS NULL
@@ -222,12 +301,31 @@ def ensure_trade_schema(company_code: str) -> None:
         );
         CREATE UNIQUE INDEX UX_{APP_USERS}_username ON dbo.{APP_USERS}(username);
     END
+    IF OBJECT_ID(N'dbo.{USER_ACTION_LOGS}', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.{USER_ACTION_LOGS} (
+            id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+            user_id BIGINT NULL,
+            user_name NVARCHAR(100) NULL,
+            action_type NVARCHAR(80) NOT NULL,
+            action_target NVARCHAR(80) NULL,
+            target_id BIGINT NULL,
+            customer_id BIGINT NULL,
+            task_id BIGINT NULL,
+            action_result NVARCHAR(100) NULL,
+            remark NVARCHAR(MAX) NULL,
+            created_at DATETIME2(0) NOT NULL CONSTRAINT DF_{USER_ACTION_LOGS}_created DEFAULT GETDATE()
+        );
+        CREATE INDEX idx_{USER_ACTION_LOGS}_customer ON dbo.{USER_ACTION_LOGS}(customer_id);
+        CREATE INDEX idx_{USER_ACTION_LOGS}_user ON dbo.{USER_ACTION_LOGS}(user_id);
+    END
+    {alters}
     """
     try:
         with eng.begin() as conn:
             conn.execute(text(ddl))
     except Exception as exc:
-        logger.warning("ensure trade_app_users failed company=%s: %s", code, exc)
+        logger.warning("ensure trade schema extras failed company=%s: %s", code, exc)
     with _lock:
         _schema_ready.add(code)
 

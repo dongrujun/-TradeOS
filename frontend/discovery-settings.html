@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>找客户设置 · HX TradeOS</title>
+  <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./assets/css/base.css" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-embed6" />
+  <link rel="stylesheet" href="./assets/pages/discovery-settings/discovery-settings.css?v=20261214-ds2" />
+  <script src="./assets/common/js/tradeos-public-base.js?v=20261214-linux1"></script>
+  <script src="./assets/common/js/hx-session.js?v=20261214-vanilla"></script>
+  <script src="./assets/pages/workspace/erp-embed-boot.js?v=20261214-embed6"></script>
+  <script>
+  (function () {
+    if (new URLSearchParams(location.search || "").get("erp_ticket")) return;
+    if (!HxSession.isLoggedIn()) {
+      location.replace("./login.html?next=" + encodeURIComponent("./discovery-settings.html"));
+    }
+  })();
+  </script>
+</head>
+<body class="tradeos-ui ds-page" data-tradeos-page="discovery-settings" data-tradeos-shell="always">
+  <div class="ds-shell">
+    <header class="ds-header">
+      <h1>找客户设置</h1>
+      <p>配置搜索主链路与备用链路、预算上限。第三方 API 密钥由平台统一配置，不在此录入。</p>
+    </header>
+
+    <section id="dsStatus" class="ds-status" aria-live="polite">加载中…</section>
+    <section id="dsWallet" class="ds-wallet" hidden></section>
+
+    <form id="dsForm" class="ds-form" hidden>
+      <fieldset>
+        <legend>计费（统一 AI 钱包）</legend>
+        <label class="ds-check">
+          <input type="checkbox" name="billing_enabled" id="billing_enabled" />
+          <span>启用搜索扣费（与开单/助手同一 AI 余额）</span>
+        </label>
+        <p class="ds-hint">充值请在 ERP「企业服务 / 计费」完成；此处不录入第三方密钥与充值。</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>搜索链路</legend>
+        <label class="ds-field">
+          <span>主链路</span>
+          <select name="primary_engine" id="primary_engine">
+            <option value="dataforseo">DataForSEO</option>
+            <option value="brightdata">Bright Data</option>
+          </select>
+        </label>
+        <label class="ds-field">
+          <span>备用链路</span>
+          <select name="fallback_engine" id="fallback_engine">
+            <option value="">不切换</option>
+            <option value="brightdata">Bright Data</option>
+            <option value="dataforseo">DataForSEO</option>
+          </select>
+        </label>
+        <label class="ds-check">
+          <input type="checkbox" name="enable_dataforseo" id="enable_dataforseo" />
+          <span>启用 DataForSEO</span>
+          <em id="keyDfs" class="ds-key">密钥：—</em>
+        </label>
+        <label class="ds-check">
+          <input type="checkbox" name="enable_brightdata" id="enable_brightdata" />
+          <span>启用 Bright Data</span>
+          <em id="keyBd" class="ds-key">密钥：—</em>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>预算</legend>
+        <label class="ds-field">
+          <span>最大搜索页数</span>
+          <input type="number" name="max_search_pages" id="max_search_pages" min="1" max="80" />
+        </label>
+        <label class="ds-field">
+          <span>最大候选站数</span>
+          <input type="number" name="max_candidates" id="max_candidates" min="20" max="500" />
+        </label>
+        <label class="ds-field">
+          <span>最大 AI 审核数</span>
+          <input type="number" name="max_ai_reviews" id="max_ai_reviews" min="0" max="300" />
+        </label>
+        <label class="ds-check">
+          <input type="checkbox" name="use_ai_review" id="use_ai_review" />
+          <span>启用 AI 审核（走 ERP 模型）</span>
+        </label>
+      </fieldset>
+
+      <div class="ds-actions">
+        <button type="submit" id="dsSave">保存</button>
+        <span id="dsMsg" class="ds-msg" hidden></span>
+      </div>
+    </form>
+  </div>
+  <script src="./assets/common/js/auth-fetch.js?v=20261214-vanilla"></script>
+  <script src="./assets/pages/discovery-settings/discovery-settings.js?v=20261214-ds2"></script>
+</body>
+</html>

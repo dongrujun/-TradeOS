@@ -7,11 +7,24 @@ from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
+from app.core.enterprise_db import enterprise_mode_enabled, open_enterprise_session
+from app.core.request_context import get_company_code, set_company_code
 from app.models.discovery_task import DiscoveryTask
 from app.models.discovered_website import DiscoveredWebsite
 from app.modules.outreach.engine.business_profile_manager import load_business_profile
 from app.services.agent_discovery_service import discover_customers_by_keyword
 from app.services.llm_command_parser import llm_parse_user_command
+
+
+def _open_task_session(company_code: str | None = None):
+    """Background tasks must reopen the same enterprise DB as the HTTP request."""
+    code = (company_code or get_company_code() or "").strip()
+    if enterprise_mode_enabled():
+        if not code:
+            raise RuntimeError("企业独库模式下后台任务缺少 company_code")
+        set_company_code(code)
+        return open_enterprise_session(code)
+    return SessionLocal()
 
 
 COUNTRY_MAP = {
@@ -152,7 +165,35 @@ def _extract_source_engine(message: str) -> str:
     for key, value in SOURCE_ENGINE_MAP.items():
         if key in lower:
             return value
-    return "brightdata"
+    return ""  # empty → enterprise primary at create time
+
+
+def _apply_enterprise_discovery_defaults(
+    db: Session,
+    parsed: dict[str, Any],
+) -> dict[str, Any]:
+    """Fill source_engine / budget from trade_discovery_settings when missing."""
+    from app.services.discovery_settings_service import (
+        get_discovery_settings,
+        merge_requirements_with_settings,
+        resolve_engine_chain,
+    )
+
+    try:
+        cfg = get_discovery_settings(db)
+    except Exception:
+        cfg = None
+
+    out = dict(parsed or {})
+    engine = str(out.get("source_engine") or "").strip().lower()
+    if engine in ("", "mock", "auto", "default"):
+        chain = resolve_engine_chain(cfg)
+        out["source_engine"] = chain[0] if chain else "dataforseo"
+    out["requirements"] = merge_requirements_with_settings(
+        out.get("requirements") if isinstance(out.get("requirements"), dict) else {},
+        cfg,
+    )
+    return out
 
 
 
@@ -325,7 +366,7 @@ def _rule_parse_user_command(message: str) -> dict[str, Any]:
         "industry_keywords": products,
         "buyer_types": buyer_types,
         "company_type_rule": " ".join(buyer_types),
-        "source_engine": _extract_source_engine(message),
+        "source_engine": _extract_source_engine(message) or "dataforseo",
         "requirements": requirements,
         "search_config": {
             "expanded_keywords": _configured_product_search_terms(products) or products,
@@ -395,7 +436,7 @@ def _normalize_llm_result(message: str, llm_result: dict[str, Any]) -> dict[str,
         "industry_keywords": industry_keywords,
         "buyer_types": buyer_types,
         "company_type_rule": " ".join(buyer_types),
-        "source_engine": str(llm_result.get("source_engine") or "brightdata").strip().lower(),
+        "source_engine": str(llm_result.get("source_engine") or "dataforseo").strip().lower(),
         "requirements": _normalize_requirements(llm_result.get("requirements")),
         "search_config": search_config,
         "keyword": keyword,
@@ -486,6 +527,7 @@ def _update_task_progress(
 
 
 def _create_discovery_task(db: Session, parsed: dict[str, Any]) -> DiscoveryTask:
+    parsed = _apply_enterprise_discovery_defaults(db, parsed)
     task = DiscoveryTask(
         keyword=parsed["keyword"],
         country=parsed["country"],
@@ -504,16 +546,22 @@ def _create_discovery_task(db: Session, parsed: dict[str, Any]) -> DiscoveryTask
     return task
 
 
-def _run_discovery_task(task_id: int, parsed: dict[str, Any]) -> None:
-    db = SessionLocal()
+def _run_discovery_task(
+    task_id: int,
+    parsed: dict[str, Any],
+    company_code: str | None = None,
+) -> None:
+    db = _open_task_session(company_code or parsed.get("company_code"))
     try:
+        parsed = _apply_enterprise_discovery_defaults(db, parsed)
+        eng = parsed.get("source_engine") or "dataforseo"
         _update_task_progress(
             db=db,
             task_id=task_id,
             status="running",
             current_step="preparing",
             progress_percent=5,
-            latest_message="正在准备海外买家搜索任务",
+            latest_message=f"正在准备海外买家搜索任务（引擎 {eng}）",
         )
         _update_task_progress(
             db=db,
@@ -521,14 +569,14 @@ def _run_discovery_task(task_id: int, parsed: dict[str, Any]) -> None:
             status="running",
             current_step="searching",
             progress_percent=20,
-            latest_message="正在搜索并审核海外买家独立站",
+            latest_message=f"正在通过 {eng} 搜索并审核海外买家独立站",
         )
 
         result = discover_customers_by_keyword(
             db=db,
             keyword=parsed["keyword"],
             country=parsed.get("country"),
-            source_engine=parsed.get("source_engine", "brightdata"),
+            source_engine=eng,
             requirements=parsed.get("requirements", {}),
             existing_task_id=task_id,
             parsed_config=parsed,
@@ -600,8 +648,12 @@ def submit_agent_command(
     if parsed["intent"] != "discover_customers":
         raise ValueError("当前仅支持 discover_customers 指令")
 
+    company_code = (get_company_code() or "").strip()
+    if company_code:
+        parsed = {**parsed, "company_code": company_code}
+
     task = _create_discovery_task(db=db, parsed=parsed)
-    background_tasks.add_task(_run_discovery_task, task.id, parsed)
+    background_tasks.add_task(_run_discovery_task, task.id, parsed, company_code)
 
     return {
         "message": "指令解析成功，任务已创建",
@@ -826,14 +878,19 @@ def retry_discovery_task(
     task.total_built = 0
     db.commit()
 
-    parsed = {
-        "keyword": task.keyword,
-        "country": task.country,
-        "source_engine": task.source_engine or "brightdata",
-        "requirements": _default_requirements(),
-    }
+    company_code = (get_company_code() or "").strip()
+    parsed = _apply_enterprise_discovery_defaults(
+        db,
+        {
+            "keyword": task.keyword,
+            "country": task.country,
+            "source_engine": task.source_engine or "",
+            "requirements": _default_requirements(),
+            "company_code": company_code,
+        },
+    )
 
-    background_tasks.add_task(_run_discovery_task, task.id, parsed)
+    background_tasks.add_task(_run_discovery_task, task.id, parsed, company_code)
 
     return {
         "task_id": task.id,

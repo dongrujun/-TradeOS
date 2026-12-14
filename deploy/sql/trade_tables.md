@@ -19,5 +19,6 @@
 | tasks | trade_tasks |
 | source_tasks | trade_source_tasks |
 | app_users | trade_app_users |
+| user_action_logs | trade_user_action_logs |
 
 禁止改 `Sys_*` / 业务单据表。发布前可对试点企业库预跑 ORM `create_all`，运行账号若无 DDL 权限须 DBA 预建。

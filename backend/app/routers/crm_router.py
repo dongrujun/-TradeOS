@@ -108,7 +108,7 @@ def _interaction_join_sql() -> str:
             t.customer_id,
             LEFT(STRING_AGG(COALESCE(t.user_name, ''), '||') WITHIN GROUP (ORDER BY t.created_at DESC), CHARINDEX('||', STRING_AGG(COALESCE(t.user_name, ''), '||') WITHIN GROUP (ORDER BY t.created_at DESC) + '||') - 1) AS last_action_user_name,
             MAX(t.created_at) AS last_action_at
-          FROM user_action_logs t
+          FROM trade_user_action_logs t
           WHERE t.customer_id IS NOT NULL
           GROUP BY t.customer_id
         ) ual ON ual.customer_id = c.id
@@ -419,7 +419,7 @@ def crm_customer_detail(customer_id: int, db: Session = Depends(get_db)):
               COALESCE(action_result, '') AS action_result,
               COALESCE(remark, '') AS remark,
               created_at
-            FROM user_action_logs
+            FROM trade_user_action_logs
             WHERE customer_id = :customer_id
             ORDER BY id DESC
             
@@ -464,7 +464,7 @@ def crm_update_customer_remark(
 
         db.execute(
             text("""
-                INSERT INTO user_action_logs
+                INSERT INTO trade_user_action_logs
                 (user_id, user_name, action_type, customer_id, action_result, remark, created_at)
                 VALUES
                 (:user_id, :user_name, 'customer_note', :customer_id, 'saved', :remark, GETDATE())

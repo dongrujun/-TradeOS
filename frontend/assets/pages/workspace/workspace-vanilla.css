@@ -1,9 +1,30 @@
-/* ERP 嵌入：隐藏与左侧菜单重复的顶栏导航 */
+/* ERP 嵌入：系统菜单已挂功能入口，隐藏 TradeOS 自带侧栏/顶栏，避免重复导航 */
 html.tradeos-embedded .workspace-topbar,
 body.tradeos-embedded .workspace-topbar,
 html.tradeos-embedded .workspace-tabs,
-body.tradeos-embedded .workspace-tabs {
+body.tradeos-embedded .workspace-tabs,
+html.tradeos-embedded .tradeos-shell,
+body.tradeos-embedded .tradeos-shell,
+html.tradeos-embedded .tradeos-mobilebar,
+body.tradeos-embedded .tradeos-mobilebar {
   display: none !important;
+}
+
+html.tradeos-embedded,
+body.tradeos-embedded {
+  --to-sidebar: 0px;
+}
+
+html.tradeos-embedded body.tradeos-shell-visible > :not(.tradeos-shell):not(.tradeos-toast-host),
+html.tradeos-embedded body[data-tradeos-shell="always"] > :not(.tradeos-shell):not(.tradeos-toast-host),
+body.tradeos-embedded.tradeos-shell-visible > :not(.tradeos-shell):not(.tradeos-toast-host),
+body.tradeos-embedded[data-tradeos-shell="always"] > :not(.tradeos-shell):not(.tradeos-toast-host),
+html.tradeos-embedded body.tradeos-shell-visible > #app,
+body.tradeos-embedded.tradeos-shell-visible > #app,
+html.tradeos-embedded body[data-tradeos-shell="always"] > #app,
+body.tradeos-embedded[data-tradeos-shell="always"] > #app {
+  margin-left: 0 !important;
+  padding-top: 0 !important;
 }
 
 /* 工作台原生壳 */

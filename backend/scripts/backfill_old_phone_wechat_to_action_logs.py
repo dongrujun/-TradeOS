@@ -124,7 +124,7 @@ def existing_count(customer_id, action_type):
     with conn.cursor() as cur:
         cur.execute("""
             SELECT COUNT(*)
-            FROM user_action_logs
+            FROM trade_user_action_logs
             WHERE customer_id = %s
               AND action_type = %s
         """, (customer_id, action_type))
@@ -133,7 +133,7 @@ def existing_count(customer_id, action_type):
 def insert_log(user, customer_id, action_type, result, remark):
     with conn.cursor() as cur:
         cur.execute("""
-            INSERT INTO user_action_logs
+            INSERT INTO trade_user_action_logs
               (user_id, user_name, action_type, action_target, target_id, customer_id, action_result, remark, created_at)
             VALUES
               (%s, %s, %s, 'customer', %s, %s, %s, %s, GETDATE())

@@ -22,6 +22,7 @@ from app.routers.parse import router as parse_router
 from app.routers.companies import router as companies_router
 from app.routers.customers import router as customers_router
 from app.routers.discovery import router as discovery_router
+from app.routers.discovery_settings_router import router as discovery_settings_router
 from app.routers.agent import router as agent_router
 from app.api.routes.api_routes import router as task_router
 from app.routers.agent_command import router as agent_command_router
@@ -73,6 +74,7 @@ app.include_router(parse_router, prefix="/api")
 app.include_router(companies_router, prefix="/api")
 app.include_router(customers_router, prefix="/api")
 app.include_router(discovery_router, prefix="/api")
+app.include_router(discovery_settings_router, prefix="/api")
 app.include_router(agent_router, prefix="/api")
 app.include_router(task_router, prefix="/api")
 app.include_router(agent_command_router, prefix="/api")

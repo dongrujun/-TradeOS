@@ -65,6 +65,23 @@ body.tradeos-ui ::-webkit-scrollbar-track { background: transparent; }
 body.tradeos-shell-visible .tradeos-shell,
 body[data-tradeos-shell="always"] .tradeos-shell { display: block; }
 
+/* ERP 嵌入：功能已在系统菜单，不展示 TradeOS 自带侧栏 */
+html.tradeos-embedded .tradeos-shell,
+body.tradeos-embedded .tradeos-shell,
+html.tradeos-embedded body.tradeos-shell-visible .tradeos-shell,
+html.tradeos-embedded body[data-tradeos-shell="always"] .tradeos-shell,
+body.tradeos-embedded.tradeos-shell-visible .tradeos-shell,
+body.tradeos-embedded[data-tradeos-shell="always"] .tradeos-shell {
+  display: none !important;
+}
+html.tradeos-embedded body.tradeos-shell-visible > :not(.tradeos-shell):not(.tradeos-toast-host),
+html.tradeos-embedded body[data-tradeos-shell="always"] > :not(.tradeos-shell):not(.tradeos-toast-host),
+body.tradeos-embedded.tradeos-shell-visible > :not(.tradeos-shell):not(.tradeos-toast-host),
+body.tradeos-embedded[data-tradeos-shell="always"] > :not(.tradeos-shell):not(.tradeos-toast-host) {
+  margin-left: 0 !important;
+  padding-top: 0 !important;
+}
+
 .tradeos-sidebar {
   position: fixed;
   inset: 0 auto 0 0;

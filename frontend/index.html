@@ -9,6 +9,12 @@
   (function () {
     var params = new URLSearchParams(location.search);
     var stage = params.get("stage");
+    // ERP 嵌入：尽早打标，避免侧栏先闪一下
+    if (params.get("embedded") === "1" || (params.get("erp_ticket") || "").trim()) {
+      document.documentElement.classList.add("tradeos-embedded");
+    }
+    // ERP 嵌入带 erp_ticket 时，先交给 erp-embed-boot.js 换票，禁止抢先跳登录页
+    if ((params.get("erp_ticket") || "").trim()) return;
     function loggedIn() {
       try {
         var s = JSON.parse(localStorage.getItem("tradeos_session_v1") || "null");
@@ -41,11 +47,11 @@
   <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./assets/css/base.css" />
   <link rel="stylesheet" href="./assets/css/workspace.css?v=20261214-vanilla2" />
-  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-perf1" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-embed6" />
   <link rel="stylesheet" href="./assets/tradeos/tradeos-workspace.css?v=20261214-perf1" />
-  <link rel="stylesheet" href="./assets/pages/workspace/workspace-vanilla.css?v=20261214-vanilla2" />
+  <link rel="stylesheet" href="./assets/pages/workspace/workspace-vanilla.css?v=20261214-embed6" />
 </head>
-<body class="tradeos-ui tradeos-shell-visible" data-tradeos-page="discover" data-tradeos-shell="always">
+<body class="tradeos-ui" data-tradeos-page="discover" data-tradeos-shell="always">
   <div id="app" class="app-shell">
     <section class="workspace-shell">
       <header class="workspace-topbar workspace-topbar--compact">
@@ -168,13 +174,13 @@
   <script src="./assets/common/js/tradeos-public-base.js?v=20261214-linux1"></script>
   <script src="./assets/common/js/hx-dom.js?v=20261214-vanilla2"></script>
   <script src="./assets/common/js/hx-session.js?v=20261214-vanilla2"></script>
-  <script src="./assets/pages/workspace/erp-embed-boot.js?v=20261214-embed2"></script>
+  <script src="./assets/pages/workspace/erp-embed-boot.js?v=20261214-embed6"></script>
   <script src="./assets/common/js/auth-fetch.js?v=20261214-linux1"></script>
-  <script src="./assets/pages/workspace/workspace-app.js?v=20261214-vanilla2"></script>
+  <script src="./assets/pages/workspace/workspace-app.js?v=20261214-embed6"></script>
   <script src="./assets/pages/workspace/panel-agent.js?v=20261214-vanilla2"></script>
   <script src="./assets/pages/workspace/panel-customers.js?v=20261214-vanilla2"></script>
   <script src="./assets/pages/workspace/panel-crm.js?v=20261214-vanilla2"></script>
   <script src="./assets/pages/workspace/panel-brain.js?v=20261214-vanilla2"></script>
-  <script src="./assets/tradeos/tradeos-shell.js?v=20261214-perf1"></script>
+  <script src="./assets/tradeos/tradeos-shell.js?v=20261214-embed6"></script>
 </body>
 </html>

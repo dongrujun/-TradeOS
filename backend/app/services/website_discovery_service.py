@@ -603,6 +603,82 @@ def fetch_brightdata_search_json_by_query(query: str, start: int = 0) -> dict:
             }
 
 
+def fetch_dataforseo_organic_by_query(
+    query: str,
+    start: int = 0,
+    location_name: str | None = None,
+) -> dict:
+    """Google Organic Live Advanced → same shape Bright Data extractors accept."""
+    from app.services.marketing_signal_service import post_dataforseo, safe_int
+
+    depth = max(10, min(100, start + 10))
+    task: dict[str, Any] = {
+        "keyword": query,
+        "language_code": os.getenv("DATAFORSEO_LANGUAGE_CODE", "en").strip() or "en",
+        "depth": depth,
+    }
+    loc = (location_name or os.getenv("DATAFORSEO_LOCATION_NAME", "") or "").strip()
+    if loc:
+        task["location_name"] = loc
+    else:
+        task["location_code"] = safe_int(os.getenv("DATAFORSEO_LOCATION_CODE"), 2840)  # USA
+
+    data = post_dataforseo("/v3/serp/google/organic/live/advanced", task)
+    organic: list[dict[str, Any]] = []
+    for task_item in data.get("tasks", []) or []:
+        for result in task_item.get("result", []) or []:
+            if not isinstance(result, dict):
+                continue
+            for item in result.get("items") or []:
+                if not isinstance(item, dict):
+                    continue
+                item_type = str(item.get("type") or "").lower()
+                if item_type and item_type not in ("organic", "organic_search"):
+                    # Keep items that still look like organic results
+                    if not (item.get("url") or item.get("link")):
+                        continue
+                url = item.get("url") or item.get("link") or ""
+                if not url:
+                    continue
+                rank_group = safe_int(item.get("rank_group"), 0)
+                rank_absolute = safe_int(item.get("rank_absolute"), 0)
+                # Pagination: Bright Data uses start=0,10,20…; DFS returns one depth batch
+                page_rank = rank_absolute or rank_group
+                if start and page_rank and page_rank <= start:
+                    continue
+                organic.append(
+                    {
+                        "link": url,
+                        "title": item.get("title") or "",
+                        "description": item.get("description")
+                        or item.get("snippet")
+                        or "",
+                        "global_rank": item.get("rank_absolute") or item.get("rank_group"),
+                    }
+                )
+    return {"organic": organic, "__engine": "dataforseo", "__raw_status": data.get("status_code")}
+
+
+def extract_candidates_from_serp(data: dict) -> list[dict]:
+    """Unified candidate extraction for Bright Data / DataForSEO payloads."""
+    return extract_candidates_from_brightdata_json(data)
+
+
+def fetch_serp_candidates_by_query(
+    engine: str,
+    query: str,
+    start: int = 0,
+    location_name: str | None = None,
+) -> list[dict]:
+    eng = (engine or "").strip().lower()
+    if eng == "dataforseo":
+        data = fetch_dataforseo_organic_by_query(query=query, start=start, location_name=location_name)
+        return extract_candidates_from_serp(data)
+    if eng == "brightdata":
+        data = fetch_brightdata_search_json_by_query(query=query, start=start)
+        return extract_candidates_from_serp(data)
+    raise ValueError(f"unsupported search engine: {engine}")
+
 
 def _normalize_google_result_url(url: str) -> str:
     url = (url or "").strip()
@@ -889,7 +965,19 @@ def run_discovery_task(db: Session, task_id: int, requirements: dict | None = No
     if not task:
         raise ValueError("Discovery task not found")
 
-    requirements = requirements or {}
+    from app.services.discovery_settings_service import (
+        engine_has_platform_key,
+        get_discovery_settings,
+        merge_requirements_with_settings,
+        resolve_engine_chain,
+    )
+
+    try:
+        discovery_cfg = get_discovery_settings(db)
+    except Exception:
+        discovery_cfg = None
+
+    requirements = merge_requirements_with_settings(requirements or {}, discovery_cfg)
     use_ai_review = bool(requirements.get("use_ai_review", True))
     ai_review_fetch_text = bool(requirements.get("ai_review_fetch_text", True))
 
@@ -901,6 +989,15 @@ def run_discovery_task(db: Session, task_id: int, requirements: dict | None = No
     max_duration_seconds = _clamp_budget(requirements.get("max_duration_seconds"), 600, 60, 1800)
     max_consecutive_empty_pages = 3
 
+    engine_chain = resolve_engine_chain(discovery_cfg)
+    # Prefer task.source_engine if still in chain; otherwise enterprise primary
+    preferred = str(getattr(task, "source_engine", "") or "").strip().lower()
+    if preferred in engine_chain:
+        engine_chain = [preferred] + [e for e in engine_chain if e != preferred]
+    # Drop engines without platform keys early, but keep message clear
+    usable = [e for e in engine_chain if engine_has_platform_key(e)]
+    skipped_no_key = [e for e in engine_chain if e not in usable]
+
     task_start = time.time()
     if hasattr(task, "status"):
         task.status = "running"
@@ -909,10 +1006,70 @@ def run_discovery_task(db: Session, task_id: int, requirements: dict | None = No
     if hasattr(task, "progress_percent"):
         task.progress_percent = 5
     if hasattr(task, "latest_message"):
-        task.latest_message = f"开始寻找海外买家，目标 {target_count} 家"
+        eng_hint = usable[0] if usable else (engine_chain[0] if engine_chain else "none")
+        task.latest_message = f"开始寻找海外买家，目标 {target_count} 家（引擎 {eng_hint}）"
     if hasattr(task, "total_found"):
         task.total_found = 0
     db.commit()
+
+    if not usable:
+        reason_parts = []
+        if skipped_no_key:
+            reason_parts.append(
+                "平台未配置密钥: " + ",".join(skipped_no_key)
+            )
+        if not engine_chain:
+            reason_parts.append("企业未启用任何搜索链路")
+        detail = "；".join(reason_parts) or "无可用搜索链路"
+        if hasattr(task, "status"):
+            task.status = "failed"
+        if hasattr(task, "current_step"):
+            task.current_step = "search_failed"
+        if hasattr(task, "error_message"):
+            task.error_message = detail
+        if hasattr(task, "latest_message"):
+            task.latest_message = f"搜索失败：{detail}"
+        db.commit()
+        raise ValueError(detail)
+
+    billing_enabled = True
+    if isinstance(discovery_cfg, dict) and "billing_enabled" in discovery_cfg:
+        billing_enabled = bool(discovery_cfg.get("billing_enabled", True))
+
+    from app.services.discovery_billing_service import (
+        DiscoveryBillingError,
+        assert_can_search_one_page,
+        charge_serp_page,
+    )
+    from app.core.request_context import get_company_code
+
+    company_code = (get_company_code() or "").strip()
+    billed_pages = 0
+    billing_stopped = False
+
+    if billing_enabled:
+        try:
+            wallet = assert_can_search_one_page(company_code)
+            if hasattr(task, "latest_message"):
+                avail = wallet.get("availableMinor")
+                per = wallet.get("perCallYuan")
+                task.latest_message = (
+                    f"AI余额可用 {int(avail or 0) / 100:.2f} 元，"
+                    f"搜索单价约 {float(per or 0):.2f} 元/页；开始搜索"
+                )
+            db.commit()
+        except DiscoveryBillingError as exc:
+            detail = f"AI余额不足或计费未就绪：{exc.message}"
+            if hasattr(task, "status"):
+                task.status = "failed"
+            if hasattr(task, "current_step"):
+                task.current_step = "billing_failed"
+            if hasattr(task, "error_message"):
+                task.error_message = detail
+            if hasattr(task, "latest_message"):
+                task.latest_message = f"搜索失败：{detail}"
+            db.commit()
+            raise ValueError(detail) from exc
 
     try:
         candidates: list[dict[str, Any]] = []
@@ -920,66 +1077,190 @@ def run_discovery_task(db: Session, task_id: int, requirements: dict | None = No
         total_pages_scanned = 0
         queries = build_google_queries(task.keyword, task.country)[:max_queries]
         base_start_index = int(getattr(task, "start_index", 0) or 0)
+        active_engine = usable[0]
+        engine_errors: list[str] = []
+        location_name = (getattr(task, "country", None) or "") or None
 
-        for query_index, query in enumerate(queries):
-            if time.time() - task_start >= max_duration_seconds:
-                break
-            if len(candidates) >= max_candidates or total_pages_scanned >= max_total_pages:
-                break
+        def _search_pages_with_engine(engine: str) -> tuple[int, Exception | None]:
+            nonlocal total_pages_scanned, active_engine, billed_pages, billing_stopped
+            active_engine = engine
+            if hasattr(task, "source_engine"):
+                task.source_engine = engine
+            if hasattr(task, "latest_message"):
+                task.latest_message = f"使用搜索引擎 {engine} 寻找海外买家"
+            db.commit()
 
-            consecutive_empty_pages = 0
-            page_index = 0
-            while total_pages_scanned < max_total_pages and len(candidates) < max_candidates:
+            last_exc: Exception | None = None
+            pages_before = total_pages_scanned
+            got_any = False
+
+            for query_index, query in enumerate(queries):
+                if billing_stopped:
+                    break
                 if time.time() - task_start >= max_duration_seconds:
                     break
-
-                start_index = base_start_index + page_index * 10
-                try:
-                    data = fetch_brightdata_search_json_by_query(query=query, start=start_index)
-                    page_candidates = extract_candidates_from_brightdata_json(data)
-                    total_pages_scanned += 1
-                except Exception as exc:
-                    if hasattr(task, "latest_message"):
-                        task.latest_message = f"搜索接口异常：{str(exc)[:160]}"
-                    db.commit()
+                if len(candidates) >= max_candidates or total_pages_scanned >= max_total_pages:
                     break
 
-                new_count = 0
-                for item in page_candidates:
-                    url = item.get("url", "")
-                    domain = extract_domain(url)
-                    title = item.get("title", "")
-                    description = item.get("description", "")
-
-                    if not domain or domain in global_seen_domains:
-                        continue
-                    if is_blocked_file_url(url) or is_bad_site_type(domain, title, description):
-                        continue
-                    if is_platform_domain(domain) or not looks_like_independent_site(domain):
-                        continue
-
-                    global_seen_domains.add(domain)
-                    candidates.append(item)
-                    new_count += 1
-                    if len(candidates) >= max_candidates:
+                consecutive_empty_pages = 0
+                page_index = 0
+                # DataForSEO returns a depth batch; one call ≈ one "page" of results
+                max_pages_this_engine = max_total_pages
+                while total_pages_scanned < max_pages_this_engine and len(candidates) < max_candidates:
+                    if billing_stopped:
+                        break
+                    if time.time() - task_start >= max_duration_seconds:
                         break
 
-                consecutive_empty_pages = consecutive_empty_pages + 1 if new_count == 0 else 0
-                page_index += 1
+                    start_index = base_start_index + page_index * 10
+                    try:
+                        page_candidates = fetch_serp_candidates_by_query(
+                            engine=engine,
+                            query=query,
+                            start=start_index,
+                            location_name=location_name,
+                        )
+                        total_pages_scanned += 1
+                        last_exc = None
+                    except Exception as exc:
+                        last_exc = exc
+                        if hasattr(task, "latest_message"):
+                            task.latest_message = f"{engine} 搜索异常：{str(exc)[:160]}"
+                        db.commit()
+                        break
 
-                if hasattr(task, "total_found"):
-                    task.total_found = len(candidates)
-                if hasattr(task, "latest_message"):
-                    task.latest_message = (
-                        f"搜索 {query_index + 1}/{len(queries)}，已扫描 {total_pages_scanned} 页，"
-                        f"候选站 {len(candidates)} 个"
-                    )
-                if hasattr(task, "progress_percent"):
-                    task.progress_percent = min(50, 10 + int(total_pages_scanned / max(max_total_pages, 1) * 40))
-                db.commit()
+                    if billing_enabled:
+                        try:
+                            charge_serp_page(
+                                task_id=task.id,
+                                engine=engine,
+                                page_index=total_pages_scanned,
+                                company_code=company_code,
+                                pages=1,
+                            )
+                            billed_pages += 1
+                        except DiscoveryBillingError as bill_exc:
+                            billing_stopped = True
+                            last_exc = bill_exc
+                            if hasattr(task, "latest_message"):
+                                task.latest_message = (
+                                    f"AI扣费中断：{bill_exc.message}；"
+                                    f"已扣 {billed_pages} 页，停止继续搜索"
+                                )
+                            db.commit()
+                            # Drop this unpaid page's candidates
+                            page_candidates = []
+                            break
 
-                if consecutive_empty_pages >= max_consecutive_empty_pages:
+                    new_count = 0
+                    for item in page_candidates:
+                        url = item.get("url", "")
+                        domain = extract_domain(url)
+                        title = item.get("title", "")
+                        description = item.get("description", "")
+
+                        if not domain or domain in global_seen_domains:
+                            continue
+                        if is_blocked_file_url(url) or is_bad_site_type(domain, title, description):
+                            continue
+                        if is_platform_domain(domain) or not looks_like_independent_site(domain):
+                            continue
+
+                        global_seen_domains.add(domain)
+                        candidates.append(item)
+                        new_count += 1
+                        got_any = True
+                        if len(candidates) >= max_candidates:
+                            break
+
+                    consecutive_empty_pages = consecutive_empty_pages + 1 if new_count == 0 else 0
+                    page_index += 1
+
+                    if hasattr(task, "total_found"):
+                        task.total_found = len(candidates)
+                    if hasattr(task, "latest_message"):
+                        task.latest_message = (
+                            f"[{engine}] 搜索 {query_index + 1}/{len(queries)}，"
+                            f"已扫描 {total_pages_scanned} 页（已扣费 {billed_pages}），"
+                            f"候选站 {len(candidates)} 个"
+                        )
+                    if hasattr(task, "progress_percent"):
+                        task.progress_percent = min(
+                            50, 10 + int(total_pages_scanned / max(max_total_pages, 1) * 40)
+                        )
+                    db.commit()
+
+                    if consecutive_empty_pages >= max_consecutive_empty_pages:
+                        break
+                    # DataForSEO: one depth call covers many ranks; avoid burning budget on start offsets
+                    if engine == "dataforseo":
+                        break
+
+            pages_added = total_pages_scanned - pages_before
+            if last_exc and pages_added == 0 and not got_any:
+                return 0, last_exc
+            return pages_added, last_exc if (pages_added == 0 and not got_any) else None
+
+        for idx, engine in enumerate(usable):
+            if billing_stopped:
+                break
+            pages_added, err = _search_pages_with_engine(engine)
+            if isinstance(err, DiscoveryBillingError) or billing_stopped:
+                engine_errors.append(f"billing: {err}")
+                break
+            if err is not None:
+                engine_errors.append(f"{engine}: {err}")
+                # Fail over to next engine when primary yields nothing / hard error
+                if idx + 1 < len(usable) and len(candidates) == 0:
+                    nxt = usable[idx + 1]
+                    if hasattr(task, "latest_message"):
+                        task.latest_message = (
+                            f"{engine} 失败，切换备用链路 {nxt}："
+                            f"{str(err)[:120]}"
+                        )
+                    db.commit()
+                    continue
+                if len(candidates) == 0 and idx + 1 >= len(usable):
                     break
+            if len(candidates) > 0:
+                break
+            if pages_added == 0 and idx + 1 < len(usable):
+                nxt = usable[idx + 1]
+                if hasattr(task, "latest_message"):
+                    task.latest_message = f"{engine} 无结果，切换备用链路 {nxt}"
+                db.commit()
+                continue
+            break
+
+        if not candidates and billing_stopped:
+            detail = "；".join(engine_errors)[:400] or "AI余额不足，搜索已中止"
+            if hasattr(task, "status"):
+                task.status = "failed"
+            if hasattr(task, "current_step"):
+                task.current_step = "billing_failed"
+            if hasattr(task, "error_message"):
+                task.error_message = detail
+            if hasattr(task, "latest_message"):
+                task.latest_message = f"搜索失败：{detail}"
+            db.commit()
+            raise ValueError(detail)
+
+        if not candidates and engine_errors:
+            detail = "；".join(engine_errors)[:400]
+            if hasattr(task, "status"):
+                task.status = "failed"
+            if hasattr(task, "current_step"):
+                task.current_step = "search_failed"
+            if hasattr(task, "error_message"):
+                task.error_message = detail
+            if hasattr(task, "latest_message"):
+                task.latest_message = f"搜索失败：{detail}"
+            db.commit()
+            raise ValueError(detail)
+
+        if hasattr(task, "source_engine"):
+            task.source_engine = active_engine
+        db.commit()
 
         saved_items: list[dict[str, Any]] = []
         seen_domains: set[str] = set()
@@ -1087,6 +1368,7 @@ def run_discovery_task(db: Session, task_id: int, requirements: dict | None = No
         return {
             "task_id": task.id,
             "keyword": task.keyword,
+            "source_engine": active_engine,
             "total": len(saved_items),
             "selected": selected_count,
             "results": saved_items,

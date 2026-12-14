@@ -507,7 +507,7 @@ def team_action_details(
         text(
             f"""
             SELECT COUNT(*)
-            FROM user_action_logs ual
+            FROM trade_user_action_logs ual
             WHERE {where_sql}
             """
         ),
@@ -538,7 +538,7 @@ def team_action_details(
               COALESCE(c.website, '') AS website,
               COALESCE(c.owner_name, '') AS owner_name,
               COALESCE(c.industry, '') AS industry
-            FROM user_action_logs ual
+            FROM trade_user_action_logs ual
             LEFT JOIN trade_customers c ON c.id = ual.customer_id
             WHERE {where_sql}
             ORDER BY ual.created_at DESC, ual.id DESC
@@ -667,7 +667,7 @@ def team_performance(
         text(
             f"""
             SELECT user_id, COALESCE(user_name, '') AS user_name, action_type, COUNT(*) AS cnt
-            FROM user_action_logs
+            FROM trade_user_action_logs
             WHERE 1=1 {date_sql}
             GROUP BY user_id, user_name, action_type
             """
