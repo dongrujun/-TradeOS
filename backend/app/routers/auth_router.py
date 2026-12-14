@@ -26,10 +26,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     row = db.execute(
         text(
             """
-            SELECT id, username, display_name, password_hash, role, status
+            SELECT TOP 1 id, username, display_name, password_hash, role, status
             FROM app_users
             WHERE username = :username
-            LIMIT 1
+            
             """
         ),
         {"username": username},

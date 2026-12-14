@@ -27,7 +27,7 @@ def table_columns(table):
         cur.execute("""
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = %s
         """, (table,))
         return {r[0] for r in cur.fetchall()}
@@ -72,11 +72,11 @@ def find_user(customer):
     with conn.cursor(pymysql.cursors.DictCursor) as cur:
         if owner_id:
             cur.execute("""
-                SELECT id, username, display_name, role, status
+                SELECT TOP 1 id, username, display_name, role, status
                 FROM app_users
                 WHERE id = %s
                   AND COALESCE(status, 'active') <> 'deleted'
-                LIMIT 1
+                
             """, (owner_id,))
             row = cur.fetchone()
             if row:
@@ -84,11 +84,11 @@ def find_user(customer):
 
         if owner_name:
             cur.execute("""
-                SELECT id, username, display_name, role, status
+                SELECT TOP 1 id, username, display_name, role, status
                 FROM app_users
                 WHERE (display_name = %s OR username = %s)
                   AND COALESCE(status, 'active') <> 'deleted'
-                LIMIT 1
+                
             """, (owner_name, owner_name))
             row = cur.fetchone()
             if row:
@@ -96,11 +96,11 @@ def find_user(customer):
 
         if last_uid:
             cur.execute("""
-                SELECT id, username, display_name, role, status
+                SELECT TOP 1 id, username, display_name, role, status
                 FROM app_users
                 WHERE id = %s
                   AND COALESCE(status, 'active') <> 'deleted'
-                LIMIT 1
+                
             """, (last_uid,))
             row = cur.fetchone()
             if row:
@@ -108,11 +108,11 @@ def find_user(customer):
 
         if last_name:
             cur.execute("""
-                SELECT id, username, display_name, role, status
+                SELECT TOP 1 id, username, display_name, role, status
                 FROM app_users
                 WHERE (display_name = %s OR username = %s)
                   AND COALESCE(status, 'active') <> 'deleted'
-                LIMIT 1
+                
             """, (last_name, last_name))
             row = cur.fetchone()
             if row:
@@ -136,7 +136,7 @@ def insert_log(user, customer_id, action_type, result, remark):
             INSERT INTO user_action_logs
               (user_id, user_name, action_type, action_target, target_id, customer_id, action_result, remark, created_at)
             VALUES
-              (%s, %s, %s, 'customer', %s, %s, %s, %s, NOW())
+              (%s, %s, %s, 'customer', %s, %s, %s, %s, GETDATE())
         """, (
             user["id"],
             user["display_name"] or user["username"],

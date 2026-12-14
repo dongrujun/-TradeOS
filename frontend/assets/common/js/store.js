@@ -91,7 +91,7 @@ window.TradeOSApp.createDefaultAgentState = function createDefaultAgentState() {
       {
         role: "ai",
         content:
-          "您好，我是 TradeOS 客户研究助手。请告诉我你销售的产品、目标国家和买家类型，例如：‘找印度尼西亚30家制药厂和包装设备经销商，需要独立官网’。"
+          "您好，我是 HX TradeOS 客户研究助手。请告诉我你销售的产品、目标国家和买家类型，例如：‘找印度尼西亚30家制药厂和包装设备经销商，需要独立官网’。"
       }
     ],
     taskLogs: [],

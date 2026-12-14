@@ -143,10 +143,10 @@ def canonicalize_official_site(source_url: str | None, fallback_domain: str | No
 
 def apply_official_site_guard_for_profile(db: Session, company_profile_id: int) -> dict[str, Any]:
     row = db.execute(text("""
-        SELECT id, domain, root_domain, official_site_url, source_page_url
+        SELECT TOP 1 id, domain, root_domain, official_site_url, source_page_url
         FROM company_profiles
         WHERE id=:id
-        LIMIT 1
+        
     """), {"id": company_profile_id}).mappings().first()
 
     if not row:
@@ -165,11 +165,11 @@ def apply_official_site_guard_for_profile(db: Session, company_profile_id: int) 
 
     # 如果规范化后的 domain 已被其他 profile 占用，不强行覆盖 domain，避免 uniq_domain 冲突。
     conflict = db.execute(text("""
-        SELECT id
+        SELECT TOP 1 id
         FROM company_profiles
         WHERE domain=:domain
           AND id<>:id
-        LIMIT 1
+        
     """), {
         "domain": guard["domain"],
         "id": company_profile_id,
@@ -184,7 +184,7 @@ def apply_official_site_guard_for_profile(db: Session, company_profile_id: int) 
                 source_page_type = :source_page_type,
                 is_official_site = :is_official_site,
                 website_guard_status = 'domain_conflict_preserved',
-                updated_at = NOW()
+                updated_at = GETDATE()
             WHERE id=:id
         """), {
             "id": company_profile_id,
@@ -205,7 +205,7 @@ def apply_official_site_guard_for_profile(db: Session, company_profile_id: int) 
             source_page_type = :source_page_type,
             is_official_site = :is_official_site,
             website_guard_status = :website_guard_status,
-            updated_at = NOW()
+            updated_at = GETDATE()
         WHERE id=:id
     """), {
         "id": company_profile_id,
@@ -218,10 +218,10 @@ def apply_official_site_guard_for_profile(db: Session, company_profile_id: int) 
 
 def apply_official_site_guard_for_customer(db: Session, customer_id: int) -> dict[str, Any]:
     row = db.execute(text("""
-        SELECT id, domain, root_domain, website, source_page_url
+        SELECT TOP 1 id, domain, root_domain, website, source_page_url
         FROM customers
         WHERE id=:id
-        LIMIT 1
+        
     """), {"id": customer_id}).mappings().first()
 
     if not row:
@@ -247,7 +247,7 @@ def apply_official_site_guard_for_customer(db: Session, customer_id: int) -> dic
             source_page_type = :source_page_type,
             is_official_site = :is_official_site,
             website_guard_status = :website_guard_status,
-            updated_at = NOW()
+            updated_at = GETDATE()
         WHERE id=:id
     """), {
         "id": customer_id,

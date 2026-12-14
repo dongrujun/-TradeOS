@@ -1,20 +1,20 @@
 :root {
-  --to-bg: #f5f5f2;
+  --to-bg: #f3f5f7;
   --to-bg-elevated: #ffffff;
-  --to-bg-subtle: #f9f9f7;
-  --to-bg-strong: #171714;
-  --to-text: #171714;
-  --to-text-2: #4d4d47;
-  --to-text-3: #787870;
+  --to-bg-subtle: #f7f9fb;
+  --to-bg-strong: #12161d;
+  --to-text: #12161d;
+  --to-text-2: #3d4654;
+  --to-text-3: #6b7380;
   --to-text-inverse: #ffffff;
-  --to-line: #e6e5df;
-  --to-line-strong: #d7d6ce;
-  --to-accent: #f1652f;
-  --to-accent-hover: #dd5422;
-  --to-accent-soft: #fff0e8;
-  --to-accent-ink: #8f3214;
-  --to-success: #187a52;
-  --to-success-soft: #e9f7f0;
+  --to-line: #e2e6ec;
+  --to-line-strong: #cfd6df;
+  --to-accent: #0f9f6e;
+  --to-accent-hover: #0b855b;
+  --to-accent-soft: #e8f8f1;
+  --to-accent-ink: #0a5c40;
+  --to-success: #0f9f6e;
+  --to-success-soft: #e8f8f1;
   --to-warning: #a66c12;
   --to-warning-soft: #fff7df;
   --to-danger: #b94141;
@@ -46,7 +46,7 @@ body.tradeos-ui {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-body.tradeos-ui::selection { background: rgba(241, 101, 47, .22); }
+body.tradeos-ui::selection { background: rgba(15, 159, 110, .22); }
 body.tradeos-ui a { color: inherit; text-decoration: none; }
 body.tradeos-ui button,
 body.tradeos-ui input,
@@ -56,7 +56,7 @@ body.tradeos-ui button { -webkit-tap-highlight-color: transparent; }
 body.tradeos-ui input,
 body.tradeos-ui select,
 body.tradeos-ui textarea { color: var(--to-text); }
-body.tradeos-ui :focus-visible { outline: 3px solid rgba(241, 101, 47, .26); outline-offset: 2px; }
+body.tradeos-ui :focus-visible { outline: 3px solid rgba(15, 159, 110, .28); outline-offset: 2px; }
 body.tradeos-ui ::-webkit-scrollbar { width: 9px; height: 9px; }
 body.tradeos-ui ::-webkit-scrollbar-thumb { background: #cbc9c1; border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
 body.tradeos-ui ::-webkit-scrollbar-track { background: transparent; }
@@ -73,7 +73,7 @@ body[data-tradeos-shell="always"] .tradeos-shell { display: block; }
   display: flex;
   flex-direction: column;
   padding: 18px 14px 14px;
-  background: #1b1b18;
+  background: #12161d;
   color: #fff;
   border-right: 1px solid rgba(255,255,255,.08);
 }

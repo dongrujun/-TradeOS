@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ERP 客户 · HX TradeOS</title>
+
+  <link rel="stylesheet" href="assets/css/base.css" />
+  <link rel="stylesheet" href="assets/css/topbar.css" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-perf1" />
+  <link rel="stylesheet" href="./assets/pages/erp/erp-customers.css?v=20261214-vanilla" />
+  <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
+</head>
+<body class="tradeos-ui" data-tradeos-page="erp">
+  <div id="erpCustomersApp" class="erp-page">
+    <header class="workspace-topbar">
+      <div class="workspace-topbar__brand">
+        <div class="workspace-topbar__logo" aria-hidden="true">
+          <img src="./assets/tradeos/favicon.svg" alt="" width="28" height="28" />
+        </div>
+        <div>
+          <h1 class="workspace-topbar__title">ERP 客户</h1>
+          <p class="workspace-topbar__desc">外贸 ERP 客户主数据的只读快照，客户代码以 ERP 为准</p>
+        </div>
+      </div>
+
+      <div class="workspace-topbar__tabs">
+        <a href="index.html?stage=workspace&tab=agent" class="workspace-tab">客户发现</a>
+        <a href="index.html?stage=workspace&tab=dashboard" class="workspace-tab">客户资产</a>
+        <a href="index.html?stage=workspace&tab=crm" class="workspace-tab">CRM 客户池</a>
+        <a href="index.html?stage=workspace&tab=brain" class="workspace-tab">企业大脑</a>
+        <a href="dashboard.html" class="workspace-tab">数据看板</a>
+        <a href="erp-customers.html" class="workspace-tab is-active">ERP 客户</a>
+        <a href="index.html" class="workspace-tab">返回工作台</a>
+      </div>
+    </header>
+
+    <section class="erp-panel">
+      <div class="erp-status">
+        <div class="erp-status__main">
+          <h2>
+            ERP 连接
+            <span id="erpStatusDot" class="erp-status__dot">未配置</span>
+          </h2>
+          <p id="erpStatusDesc"></p>
+        </div>
+
+        <div class="erp-status__actions">
+          <button type="button" class="erp-btn" id="erpBtnRefreshStatus">刷新状态</button>
+          <button type="button" class="erp-btn erp-btn--primary" id="erpBtnSync" disabled>从 ERP 同步客户</button>
+        </div>
+      </div>
+
+      <div id="erpNotice" class="erp-notice" hidden></div>
+
+      <div class="erp-kpis">
+        <div class="erp-kpi">
+          <div class="erp-kpi__label">本地缓存客户数</div>
+          <div class="erp-kpi__value" id="erpCachedTotal">0</div>
+          <div class="erp-kpi__sub" id="erpCachedSub">来自 rp_cusmas</div>
+        </div>
+        <div class="erp-kpi">
+          <div class="erp-kpi__label">最近同步时间</div>
+          <div class="erp-kpi__value" id="erpLastSync" style="font-size:15px;">-</div>
+          <div class="erp-kpi__sub">同步只读，不修改 ERP</div>
+        </div>
+        <div class="erp-kpi">
+          <div class="erp-kpi__label">当前查询结果</div>
+          <div class="erp-kpi__value" id="erpQueryTotal">0</div>
+          <div class="erp-kpi__sub" id="erpQuerySub">全部客户</div>
+        </div>
+      </div>
+
+      <div class="erp-toolbar">
+        <input
+          id="erpKeyword"
+          class="erp-search"
+          type="search"
+          placeholder="按客户代码 / 客户名称 / 国家搜索"
+        />
+        <button type="button" class="erp-btn" id="erpBtnSearch">查询</button>
+        <button type="button" class="erp-btn" id="erpBtnReset">重置</button>
+      </div>
+
+      <div id="erpLoadError" class="erp-notice is-error" style="margin: 14px 22px;" hidden></div>
+
+      <div id="erpEmpty" class="erp-empty" hidden>
+        <div class="erp-empty__icon" id="erpEmptyIcon">📦</div>
+        <h3 class="erp-empty__title" id="erpEmptyTitle">还没有同步过 ERP 客户</h3>
+        <p class="erp-empty__desc" id="erpEmptyDesc">点右上角「从 ERP 同步客户」，把 ERP 的客户主数据拉到本地缓存。</p>
+      </div>
+
+      <div id="erpTableWrap" class="erp-table-wrap" hidden>
+        <table class="erp-table">
+          <thead>
+            <tr>
+              <th>客户代码</th>
+              <th>客户名称</th>
+              <th>简称</th>
+              <th>国家</th>
+              <th>联系人</th>
+              <th>电话</th>
+              <th>邮箱</th>
+              <th>地址</th>
+              <th>等级</th>
+              <th>业务员</th>
+              <th>币别</th>
+              <th>状态</th>
+              <th>同步时间</th>
+            </tr>
+          </thead>
+          <tbody id="erpTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="erp-pager">
+        <div class="erp-pager__info" id="erpPagerInfo">共 0 条</div>
+        <div class="erp-pager__btns">
+          <button type="button" class="erp-btn" id="erpBtnPrev" disabled>上一页</button>
+          <button type="button" class="erp-btn" id="erpBtnNext" disabled>下一页</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./assets/common/js/auth-fetch.js?v=20260514-user-identity-fix"></script>
+  <script src="./assets/pages/erp/erp-customers.js?v=20261214-vanilla"></script>
+</body>
+</html>

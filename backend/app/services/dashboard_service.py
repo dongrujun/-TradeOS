@@ -116,7 +116,7 @@ class DashboardService:
             """
             SELECT COUNT(*)
             FROM customers
-            WHERE DATE(created_at) = CURDATE()
+            WHERE CAST(created_at AS DATE) = CAST(GETDATE() AS DATE)
             """,
         )
 
@@ -152,7 +152,7 @@ class DashboardService:
             SELECT COUNT(*)
             FROM outreach_tasks
             WHERE COALESCE(send_status, '') = 'sent'
-              AND DATE(sent_at) = CURDATE()
+              AND CAST(sent_at AS DATE) = CAST(GETDATE() AS DATE)
             """,
         )
 
@@ -207,14 +207,14 @@ class DashboardService:
         industry_rows = db.execute(
             text(
                 """
-                SELECT
+                SELECT TOP 12
                     COALESCE(NULLIF(TRIM(industry), ''), '未分类') AS name,
                     COUNT(*) AS value
                 FROM customers
                 WHERE COALESCE(TRIM(email), '') <> ''
                 GROUP BY COALESCE(NULLIF(TRIM(industry), ''), '未分类')
                 ORDER BY value DESC, name ASC
-                LIMIT 12
+                
                 """
             )
         ).mappings().all()
@@ -232,14 +232,14 @@ class DashboardService:
         province_rows = db.execute(
             text(
                 """
-                SELECT
+                SELECT TOP 12
                     COALESCE(NULLIF(TRIM(province), ''), '未知省份') AS name,
                     COUNT(*) AS value
                 FROM customers
                 WHERE COALESCE(TRIM(email), '') <> ''
                 GROUP BY COALESCE(NULLIF(TRIM(province), ''), '未知省份')
                 ORDER BY value DESC, name ASC
-                LIMIT 12
+                
                 """
             )
         ).mappings().all()
@@ -253,13 +253,13 @@ class DashboardService:
             text(
                 """
                 SELECT
-                    DATE_FORMAT(sent_at, '%Y-%m-%d') AS stat_date,
+                    CONVERT(varchar(10), sent_at, 23) AS stat_date,
                     COUNT(*) AS value
                 FROM outreach_tasks
                 WHERE sent_at IS NOT NULL
-                  AND DATE(sent_at) >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+                  AND CAST(sent_at AS DATE) >= DATEADD(DAY, -6, CAST(GETDATE() AS DATE))
                   AND COALESCE(send_status, '') = 'sent'
-                GROUP BY DATE_FORMAT(sent_at, '%Y-%m-%d')
+                GROUP BY CONVERT(varchar(10), sent_at, 23)
                 ORDER BY stat_date ASC
                 """
             )
@@ -316,7 +316,7 @@ class DashboardService:
         rows = db.execute(
             text(
                 """
-                SELECT
+                SELECT TOP 20
                     COALESCE(NULLIF(TRIM(city_name), ''), '未知城市') AS name,
                     COUNT(*) AS value
                 FROM customers
@@ -324,7 +324,7 @@ class DashboardService:
                   AND COALESCE(NULLIF(TRIM(province), ''), '未知省份') = :province
                 GROUP BY COALESCE(NULLIF(TRIM(city_name), ''), '未知城市')
                 ORDER BY value DESC, name ASC
-                LIMIT 20
+                
                 """
             ),
             {"province": province},
@@ -379,7 +379,7 @@ class DashboardService:
             date_filters.append(f"{date_expr} >= :date_from")
         if date_to:
             params["date_to"] = date_to
-            date_filters.append(f"{date_expr} < DATE_ADD(:date_to, INTERVAL 1 DAY)")
+            date_filters.append(f"{date_expr} < DATEADD(DAY, 1, :date_to)")
 
         date_where = ""
         if date_filters:
@@ -418,7 +418,7 @@ class DashboardService:
                 FROM customers c
                 WHERE {base_where}
                 ORDER BY c.created_at DESC, c.id DESC
-                LIMIT :limit OFFSET :offset
+                OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
             """
         else:
             stage_where_map = {
@@ -454,14 +454,20 @@ class DashboardService:
                     MAX(COALESCE(c.priority, '')) AS customer_priority,
                     MAX(COALESCE(c.score, 0)) AS score,
                     MAX(c.created_at) AS customer_created_at,
-                    MAX(ot.id) AS latest_task_id,
-                    SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(ot.subject, '') ORDER BY ot.sent_at DESC, ot.id DESC SEPARATOR '|||'), '|||', 1) AS latest_subject,
+                    max(ot.id) AS latest_task_id,
+                    (SELECT TOP 1 COALESCE(ot.subject, '')
+                       FROM outreach_tasks ot
+                      WHERE ot.customer_id = c.id AND {base_where}
+                      ORDER BY ot.sent_at DESC, ot.id DESC) AS latest_subject,
                     MAX(ot.sent_at) AS latest_sent_at,
                     SUM(COALESCE(ot.open_count, 0)) AS total_open_count,
                     MIN(ot.first_opened_at) AS first_opened_at,
                     MAX(ot.last_opened_at) AS last_opened_at,
                     MAX(ot.reply_at) AS latest_reply_at,
-                    SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(ot.reply_status, 'none') ORDER BY ot.reply_at DESC, ot.sent_at DESC, ot.id DESC SEPARATOR '|||'), '|||', 1) AS reply_status
+                    (SELECT TOP 1 COALESCE(ot.reply_status, 'none')
+                       FROM outreach_tasks ot
+                      WHERE ot.customer_id = c.id AND {base_where}
+                      ORDER BY ot.reply_at DESC, ot.sent_at DESC, ot.id DESC) AS reply_status
                 FROM outreach_tasks ot
                 INNER JOIN customers c ON c.id = ot.customer_id
                 WHERE {base_where}
@@ -472,7 +478,7 @@ class DashboardService:
                     latest_reply_at DESC,
                     latest_sent_at DESC,
                     customer_id DESC
-                LIMIT :limit OFFSET :offset
+                OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
             """
 
         total = DashboardService._scalar(db, count_sql, params)

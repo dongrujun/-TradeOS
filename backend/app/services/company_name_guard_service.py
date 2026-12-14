@@ -220,7 +220,7 @@ def normalize_company_name_candidates(candidates: list[tuple[str, str]]) -> dict
 
 def apply_company_name_guard_for_customer(db: Session, customer_id: int) -> dict[str, Any]:
     row = db.execute(text("""
-        SELECT
+        SELECT TOP 1
             c.id,
             c.company_name,
             c.company_name_raw,
@@ -236,7 +236,7 @@ def apply_company_name_guard_for_customer(db: Session, customer_id: int) -> dict
         FROM customers c
         LEFT JOIN company_profiles cp ON cp.id = c.company_profile_id
         WHERE c.id=:id
-        LIMIT 1
+        
     """), {"id": customer_id}).mappings().first()
 
     if not row:
@@ -262,7 +262,7 @@ def apply_company_name_guard_for_customer(db: Session, customer_id: int) -> dict
             company_name_source = :company_name_source,
             company_name_guard_status = :company_name_guard_status,
             company_name_guard_notes = :company_name_guard_notes,
-            updated_at = NOW()
+            updated_at = GETDATE()
         WHERE id=:id
     """), {
         "id": customer_id,
@@ -276,7 +276,7 @@ def apply_company_name_guard_for_customer(db: Session, customer_id: int) -> dict
 
 def apply_company_name_guard_for_profile(db: Session, company_profile_id: int) -> dict[str, Any]:
     row = db.execute(text("""
-        SELECT
+        SELECT TOP 1
             id,
             company_name,
             company_name_raw,
@@ -288,7 +288,7 @@ def apply_company_name_guard_for_profile(db: Session, company_profile_id: int) -
             main_products
         FROM company_profiles
         WHERE id=:id
-        LIMIT 1
+        
     """), {"id": company_profile_id}).mappings().first()
 
     if not row:
@@ -313,7 +313,7 @@ def apply_company_name_guard_for_profile(db: Session, company_profile_id: int) -
             company_name_source = :company_name_source,
             company_name_guard_status = :company_name_guard_status,
             company_name_guard_notes = :company_name_guard_notes,
-            updated_at = NOW()
+            updated_at = GETDATE()
         WHERE id=:id
     """), {
         "id": company_profile_id,

@@ -186,10 +186,10 @@ class GoogleOAuthService:
     ) -> Dict[str, Any]:
         select_sql = text(
             """
-            SELECT id
+            SELECT TOP 1 id
             FROM mail_accounts
             WHERE email = :email
-            LIMIT 1
+            
             """
         )
 
@@ -207,8 +207,8 @@ class GoogleOAuthService:
                     secure = 1,
                     google_refresh_token = :refresh_token,
                     google_access_token = :access_token,
-                    google_token_expiry = DATE_ADD(NOW(), INTERVAL :expires_in SECOND),
-                    updated_at = NOW()
+                    google_token_expiry = DATEADD(SECOND, :expires_in, GETDATE()),
+                    updated_at = GETDATE()
                 WHERE id = :id
                 """
             )
@@ -259,9 +259,9 @@ class GoogleOAuthService:
                 1,
                 :refresh_token,
                 :access_token,
-                DATE_ADD(NOW(), INTERVAL :expires_in SECOND),
-                NOW(),
-                NOW()
+                DATEADD(SECOND, :expires_in, GETDATE()),
+                GETDATE(),
+                GETDATE()
             )
             """
         )

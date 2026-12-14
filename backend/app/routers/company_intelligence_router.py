@@ -51,10 +51,10 @@ def refresh_discovered_website(
 ):
     try:
         row = db.execute(text("""
-            SELECT id, task_id, domain, candidate_url, title, source_engine
+            SELECT TOP 1 id, task_id, domain, candidate_url, title, source_engine
             FROM discovered_websites
             WHERE id=:id
-            LIMIT 1
+            
         """), {"id": discovered_website_id}).mappings().first()
 
         if not row:
@@ -117,10 +117,10 @@ def refresh_customer_after_enrich_intelligence(
 @router.get("/customers/{customer_id}/report")
 def get_customer_intelligence_report(customer_id: int, db: Session = Depends(get_db)):
     row = db.execute(text("""
-        SELECT *
+        SELECT TOP 1 *
         FROM company_intelligence_reports
         WHERE customer_id=:customer_id
-        LIMIT 1
+        
     """), {"customer_id": customer_id}).mappings().first()
 
     return {
@@ -164,11 +164,11 @@ def get_report_by_website(website: str, db: Session = Depends(get_db)):
     domain = normalize_domain(website)
 
     row = db.execute(text("""
-        SELECT *
+        SELECT TOP 1 *
         FROM company_intelligence_reports
         WHERE domain=:domain
         ORDER BY updated_at DESC, id DESC
-        LIMIT 1
+        
     """), {"domain": domain}).mappings().first()
 
     return {

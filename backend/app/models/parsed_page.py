@@ -1,5 +1,4 @@
-from sqlalchemy import Column, BigInteger, String, Text, DateTime, ForeignKey
-from sqlalchemy.dialects.mysql import JSON
+from sqlalchemy import Column, BigInteger, String, Text, DateTime, ForeignKey, JSON
 from sqlalchemy.sql import func
 from app.core.database import Base
 

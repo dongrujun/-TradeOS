@@ -53,13 +53,13 @@ def _customer_exists(db: Session, customer_id: int) -> Dict[str, Any]:
     row = db.execute(
         text(
             """
-            SELECT id,
+            SELECT TOP 1 id,
                    owner_id,
                    owner_name,
                    company_name
             FROM customers
             WHERE id = :id
-            LIMIT 1
+            
             """
         ),
         {"id": customer_id},
@@ -100,7 +100,7 @@ def _update_customer_dynamic(db: Session, customer_id: int, data: Dict[str, Any]
     params = {"id": customer_id}
     for k, v in final.items():
         if v == "__NOW__":
-            sets.append(f"{k} = NOW()")
+            sets.append(f"{k} = GETDATE()")
         else:
             sets.append(f"{k} = :{k}")
             params[k] = v
@@ -177,7 +177,7 @@ def _sync_outreach_tasks_owner(db: Session, customer_ids: list[int], owner_id, o
     params = {"customer_ids": customer_ids}
     for k, v in update_data.items():
         if v == "__NOW__":
-            sets.append(f"{k} = NOW()")
+            sets.append(f"{k} = GETDATE()")
         else:
             sets.append(f"{k} = :{k}")
             params[k] = v

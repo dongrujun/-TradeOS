@@ -20,7 +20,7 @@ def main() -> None:
     db = SessionLocal()
     try:
         existing = db.execute(
-            text("SELECT id FROM app_users WHERE username = :username LIMIT 1"),
+            text("SELECT TOP 1 id FROM app_users WHERE username = :username "),
             {"username": args.username},
         ).scalar()
 

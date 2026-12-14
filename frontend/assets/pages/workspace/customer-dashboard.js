@@ -522,11 +522,21 @@ window.TradeOSApp.createCustomerDashboardModule = function createCustomerDashboa
     }
   };
 
+  const stopTaskOverviewPolling = () => {
+    if (!taskOverviewTimer) return;
+    clearInterval(taskOverviewTimer);
+    taskOverviewTimer = null;
+  };
+
   const startTaskOverviewPolling = () => {
     if (taskOverviewTimer) return;
 
+    // 仅在客户发现 / 客户资产页轮询；其它页停掉，避免整站卡顿
     taskOverviewTimer = setInterval(async () => {
       try {
+        const tab = String(ctx.activeTab || "");
+        if (tab !== "dashboard" && tab !== "agent") return;
+
         await fetchTaskOverview();
 
         const latestFinished = (recentDiscoveryTasks.value || [])
@@ -536,6 +546,9 @@ window.TradeOSApp.createCustomerDashboardModule = function createCustomerDashboa
         const signature = latestFinished
           ? `${latestFinished.id}-${latestFinished.total_built || 0}-${latestFinished.updated_at || latestFinished.finished_at || ""}`
           : "";
+
+        // 客户列表刷新只在客户资产页做，避免发现页被列表请求拖慢
+        if (tab !== "dashboard") return;
 
         if (signature && signature !== lastSuccessSignature) {
           lastSuccessSignature = signature;
@@ -553,7 +566,16 @@ window.TradeOSApp.createCustomerDashboardModule = function createCustomerDashboa
       } catch (error) {
         console.error("taskOverview polling error:", error);
       }
-    }, 2000);
+    }, 4000);
+  };
+
+  const syncTaskOverviewPolling = () => {
+    const tab = String(ctx.activeTab || "");
+    if (tab === "dashboard" || tab === "agent") {
+      startTaskOverviewPolling();
+    } else {
+      stopTaskOverviewPolling();
+    }
   };
 
   const selectDateGroup = async (date) => {
@@ -1052,11 +1074,14 @@ window.TradeOSApp.createCustomerDashboardModule = function createCustomerDashboa
     showToast(`已为 ${list.length} 个客户设置负责人：${normalized || '待分配'}`);
   };
 
-  refreshDashboardContext().catch(() => {});
-  startTaskOverviewPolling();
+  // 首屏不要立刻拉客户资产；由主入口按当前 tab 懒加载
+  // refreshDashboardContext().catch(() => {});
 
   return {
     requestJson,
+    startTaskOverviewPolling,
+    stopTaskOverviewPolling,
+    syncTaskOverviewPolling,
 
     customers,
     totalCustomers,

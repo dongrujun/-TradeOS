@@ -396,9 +396,9 @@ def create_pending_company_intelligence_report(
     exists = None
     if discovered_website_id:
         exists = db.execute(text("""
-            SELECT id FROM company_intelligence_reports
+            SELECT TOP 1 id FROM company_intelligence_reports
             WHERE discovered_website_id=:discovered_website_id
-            LIMIT 1
+            
         """), {"discovered_website_id": discovered_website_id}).mappings().first()
 
     params = {
@@ -422,8 +422,8 @@ def create_pending_company_intelligence_report(
                 candidate_url=:candidate_url,
                 website=:website,
                 source_engine=:source_engine,
-                report_status=IF(report_status='success','success','pending'),
-                updated_at=NOW()
+                report_status=CASE WHEN report_status='success' THEN 'success' ELSE 'pending' END,
+                updated_at=GETDATE()
             WHERE id=:id
         """), params)
     else:
@@ -524,7 +524,7 @@ def run_company_intelligence_for_discovered_website(
                 business_listing_json=:business_listing_json,
                 customs_info_json=:customs_info_json,
                 raw_json=:raw_json,
-                updated_at=NOW()
+                updated_at=GETDATE()
             WHERE id=:id
         """), {
             "id": report_id,
@@ -581,7 +581,7 @@ def run_company_intelligence_for_discovered_website(
             UPDATE company_intelligence_reports
             SET report_status='failed',
                 error_message=:error_message,
-                updated_at=NOW()
+                updated_at=GETDATE()
             WHERE id=:id
         """), {
             "id": report_id,
@@ -649,7 +649,7 @@ def list_company_intelligence_by_task(db: Session, task_id: int, limit: int = 20
           COALESCE(r.intelligence_score, 0) DESC,
           dw.confidence_score DESC,
           dw.id DESC
-        LIMIT :limit OFFSET :offset
+        OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
     """), {
         "task_id": task_id,
         "limit": limit,
@@ -806,10 +806,10 @@ def extract_google_ads_metrics_for_intelligence(sem_info: dict[str, Any]) -> dic
 
 def recompute_company_intelligence_report_quality(db: Session, report_id: int) -> dict[str, Any]:
     row = db.execute(text("""
-        SELECT *
+        SELECT TOP 1 *
         FROM company_intelligence_reports
         WHERE id=:id
-        LIMIT 1
+        
     """), {"id": report_id}).mappings().first()
 
     if not row:
@@ -974,7 +974,7 @@ def recompute_company_intelligence_report_quality(db: Session, report_id: int) -
             sales_angle=:sales_angle,
             pain_points=:pain_points,
             next_action=:next_action,
-            updated_at=NOW()
+            updated_at=GETDATE()
         WHERE id=:id
     """), {
         "id": report_id,
@@ -1040,7 +1040,7 @@ def run_company_intelligence_for_customer_after_enrich(
     except Exception as guard_error:
         print(f"[official-site-guard] customer guard failed customer_id={customer_id}: {guard_error}")
     row = db.execute(text("""
-        SELECT
+        SELECT TOP 1
             c.id AS customer_id,
             c.company_profile_id,
             c.company_name,
@@ -1059,7 +1059,7 @@ def run_company_intelligence_for_customer_after_enrich(
         FROM customers c
         LEFT JOIN company_profiles cp ON cp.id = c.company_profile_id
         WHERE c.id=:customer_id
-        LIMIT 1
+        
     """), {"customer_id": customer_id}).mappings().first()
 
     if not row:
@@ -1092,10 +1092,10 @@ def run_company_intelligence_for_customer_after_enrich(
     website = normalize_url(website or domain)
 
     exists = db.execute(text("""
-        SELECT id
+        SELECT TOP 1 id
         FROM company_intelligence_reports
         WHERE customer_id=:customer_id
-        LIMIT 1
+        
     """), {"customer_id": customer_id}).mappings().first()
 
     params = {
@@ -1121,7 +1121,7 @@ def run_company_intelligence_for_customer_after_enrich(
                 source_engine=:source_engine,
                 report_status='running',
                 error_message=NULL,
-                updated_at=NOW()
+                updated_at=GETDATE()
             WHERE id=:id
         """), params)
     else:
@@ -1193,7 +1193,7 @@ def run_company_intelligence_for_customer_after_enrich(
                 business_listing_json=:business_listing_json,
                 customs_info_json=:customs_info_json,
                 raw_json=:raw_json,
-                updated_at=NOW()
+                updated_at=GETDATE()
             WHERE id=:id
         """), {
             "id": report_id,
@@ -1246,7 +1246,7 @@ def run_company_intelligence_for_customer_after_enrich(
             UPDATE company_intelligence_reports
             SET report_status='failed',
                 error_message=:error_message,
-                updated_at=NOW()
+                updated_at=GETDATE()
             WHERE id=:id
         """), {"id": report_id, "error_message": str(e)[:2000]})
         db.commit()
@@ -1290,7 +1290,7 @@ def run_company_intelligence_by_website_after_enrich(
 
     # 1. 优先查已经正式入库的 customers
     customer = db.execute(text("""
-        SELECT
+        SELECT TOP 1
             c.id,
             c.company_profile_id,
             c.company_name,
@@ -1304,7 +1304,7 @@ def run_company_intelligence_by_website_after_enrich(
             OR cp.domain = :domain
             OR REPLACE(REPLACE(REPLACE(cp.official_site_url, 'https://', ''), 'http://', ''), 'www.', '') LIKE :like_domain
         ORDER BY c.id DESC
-        LIMIT 1
+        
     """), {
         "domain": domain,
         "like_domain": like_domain,
@@ -1322,7 +1322,7 @@ def run_company_intelligence_by_website_after_enrich(
 
     # 2. 再查 AI 富化后的 company_profiles
     profile = db.execute(text("""
-        SELECT
+        SELECT TOP 1
             id,
             company_name,
             domain,
@@ -1339,7 +1339,7 @@ def run_company_intelligence_by_website_after_enrich(
             OR REPLACE(REPLACE(REPLACE(official_site_url, 'https://', ''), 'http://', ''), 'www.', '') LIKE :like_domain
             OR REPLACE(REPLACE(REPLACE(source_page_url, 'https://', ''), 'http://', ''), 'www.', '') LIKE :like_domain
         ORDER BY id DESC
-        LIMIT 1
+        
     """), {
         "domain": domain,
         "like_domain": like_domain,
@@ -1366,11 +1366,11 @@ def run_company_intelligence_by_website_after_enrich(
 
         if not customer_id:
             row = db.execute(text("""
-                SELECT id
+                SELECT TOP 1 id
                 FROM customers
                 WHERE company_profile_id=:company_profile_id
                 ORDER BY id DESC
-                LIMIT 1
+                
             """), {"company_profile_id": int(profile["id"])}).mappings().first()
 
             customer_id = row["id"] if row else None
@@ -1465,13 +1465,13 @@ def get_company_intelligence_summary_by_website(db: Session, website: str) -> di
     domain = normalize_domain(website)
 
     row = db.execute(text("""
-        SELECT *
+        SELECT TOP 1 *
         FROM company_intelligence_reports
         WHERE domain=:domain
            OR REPLACE(REPLACE(REPLACE(website, 'https://', ''), 'http://', ''), 'www.', '') LIKE :like_domain
            OR REPLACE(REPLACE(REPLACE(candidate_url, 'https://', ''), 'http://', ''), 'www.', '') LIKE :like_domain
         ORDER BY updated_at DESC, id DESC
-        LIMIT 1
+        
     """), {
         "domain": domain,
         "like_domain": f"%{domain}%",
@@ -1581,11 +1581,11 @@ def get_company_intelligence_summary_by_website(db: Session, website: str) -> di
 
 def get_company_intelligence_summary_by_customer_id(db: Session, customer_id: int) -> dict[str, Any] | None:
     row = db.execute(text("""
-        SELECT *
+        SELECT TOP 1 *
         FROM company_intelligence_reports
         WHERE customer_id=:customer_id
         ORDER BY updated_at DESC, id DESC
-        LIMIT 1
+        
     """), {"customer_id": customer_id}).mappings().first()
 
     if not row:

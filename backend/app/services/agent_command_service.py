@@ -617,7 +617,7 @@ def submit_agent_command(
 
 
 def get_discovery_task_summary(db: Session) -> dict[str, Any]:
-    base_query = db.query(DiscoveryTask).filter(DiscoveryTask.is_archived.is_(False))
+    base_query = db.query(DiscoveryTask).filter(DiscoveryTask.is_archived == 0)
 
     total = base_query.count()
     queued = base_query.filter(DiscoveryTask.status == "queued").count()
@@ -640,7 +640,7 @@ def get_discovery_task_list(
     page_size: int = 20,
     status: str | None = None,
 ) -> dict[str, Any]:
-    query = db.query(DiscoveryTask).filter(DiscoveryTask.is_archived.is_(False))
+    query = db.query(DiscoveryTask).filter(DiscoveryTask.is_archived == 0)
 
     if status:
         query = query.filter(DiscoveryTask.status == status)
@@ -696,7 +696,7 @@ def get_discovery_task_detail(db: Session, task_id: int) -> dict[str, Any]:
         db.query(DiscoveryTask)
         .filter(
             DiscoveryTask.id == task_id,
-            DiscoveryTask.is_archived.is_(False),
+            DiscoveryTask.is_archived == 0,
         )
         .first()
     )
@@ -740,7 +740,7 @@ def force_fail_discovery_task(db: Session, task_id: int, reason: str | None = No
         db.query(DiscoveryTask)
         .filter(
             DiscoveryTask.id == task_id,
-            DiscoveryTask.is_archived.is_(False),
+            DiscoveryTask.is_archived == 0,
         )
         .first()
     )
@@ -775,7 +775,7 @@ def delete_discovery_task(db: Session, task_id: int) -> dict[str, Any]:
         db.query(DiscoveryTask)
         .filter(
             DiscoveryTask.id == task_id,
-            DiscoveryTask.is_archived.is_(False),
+            DiscoveryTask.is_archived == 0,
         )
         .first()
     )
@@ -805,7 +805,7 @@ def retry_discovery_task(
         db.query(DiscoveryTask)
         .filter(
             DiscoveryTask.id == task_id,
-            DiscoveryTask.is_archived.is_(False),
+            DiscoveryTask.is_archived == 0,
         )
         .first()
     )

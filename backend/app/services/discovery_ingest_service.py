@@ -261,11 +261,11 @@ def ingest_selected_websites(db: Session, task_id: int) -> dict:
                         if not customer_id:
                             row = db.execute(
                                 text("""
-                                    SELECT id
+                                    SELECT TOP 1 id
                                     FROM customers
                                     WHERE company_profile_id=:company_profile_id
                                     ORDER BY id DESC
-                                    LIMIT 1
+                                    
                                 """),
                                 {"company_profile_id": company.id},
                             ).mappings().first()

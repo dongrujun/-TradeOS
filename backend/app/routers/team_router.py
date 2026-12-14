@@ -65,7 +65,7 @@ def create_user(payload: CreateUserRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="username/display_name 不能为空")
 
     exists = db.execute(
-        text("SELECT id FROM app_users WHERE username = :username LIMIT 1"),
+        text("SELECT TOP 1 id FROM app_users WHERE username = :username "),
         {"username": username},
     ).fetchone()
 
@@ -78,7 +78,7 @@ def create_user(payload: CreateUserRequest, db: Session = Depends(get_db)):
             INSERT INTO app_users
               (username, display_name, password_hash, role, status, phone, email, created_at, updated_at)
             VALUES
-              (:username, :display_name, :password_hash, :role, :status, :phone, :email, NOW(), NOW())
+              (:username, :display_name, :password_hash, :role, :status, :phone, :email, GETDATE(), GETDATE())
             """
         ),
         {
@@ -116,10 +116,10 @@ def reset_user_password(user_id: int, payload: ResetPasswordRequest, db: Session
     row = db.execute(
         text(
             """
-            SELECT id, username, display_name
+            SELECT TOP 1 id, username, display_name
             FROM app_users
             WHERE id = :user_id
-            LIMIT 1
+            
             """
         ),
         {"user_id": user_id},
@@ -133,7 +133,7 @@ def reset_user_password(user_id: int, payload: ResetPasswordRequest, db: Session
             """
             UPDATE app_users
             SET password_hash = :password_hash,
-                updated_at = NOW()
+                updated_at = GETDATE()
             WHERE id = :user_id
             """
         ),
@@ -172,10 +172,10 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
     user = db.execute(
         text(
             """
-            SELECT id, username, display_name, role, status
+            SELECT TOP 1 id, username, display_name, role, status
             FROM app_users
             WHERE id = :user_id
-            LIMIT 1
+            
             """
         ),
         {"user_id": user_id},
@@ -211,7 +211,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
                 """
                 UPDATE app_users
                 SET status = 'deleted',
-                    updated_at = NOW()
+                    updated_at = GETDATE()
                 WHERE id = :user_id
                 """
             ),
@@ -245,10 +245,10 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
             target_user = db.execute(
                 text(
                     """
-                    SELECT id, username, display_name, status
+                    SELECT TOP 1 id, username, display_name, status
                     FROM app_users
                     WHERE id = :to_user_id
-                    LIMIT 1
+                    
                     """
                 ),
                 {"to_user_id": to_user_id},
@@ -269,10 +269,10 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
                 SET owner_id = :to_user_id,
                     owner_name = :to_user_name,
                     assigned_by = '系统-删除员工转交',
-                    assigned_at = NOW(),
+                    assigned_at = GETDATE(),
                     assign_status = 'assigned',
                     transferable = 0,
-                    updated_at = NOW()
+                    updated_at = GETDATE()
                 WHERE owner_id = :old_user_id
                    OR owner_name = :old_user_name
                 """
@@ -293,7 +293,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
                     UPDATE outreach_tasks
                     SET assigned_to_user_id = :to_user_id,
                         assigned_to_name = :to_user_name,
-                        updated_at = NOW()
+                        updated_at = GETDATE()
                     WHERE assigned_to_user_id = :old_user_id
                        OR assigned_to_name = :old_user_name
                     """
@@ -326,7 +326,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
                   'delete_user_reassign',
                   '删除业务员时转交客户',
                   :remark,
-                  NOW()
+                  GETDATE()
                 FROM customers
                 WHERE owner_id = :to_user_id
                   AND owner_name = :to_user_name
@@ -353,7 +353,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
                     assigned_at = NULL,
                     assign_status = 'released',
                     transferable = 1,
-                    updated_at = NOW()
+                    updated_at = GETDATE()
                 WHERE owner_id = :old_user_id
                    OR owner_name = :old_user_name
                 """
@@ -372,7 +372,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
                     UPDATE outreach_tasks
                     SET assigned_to_user_id = NULL,
                         assigned_to_name = NULL,
-                        updated_at = NOW()
+                        updated_at = GETDATE()
                     WHERE assigned_to_user_id = :old_user_id
                        OR assigned_to_name = :old_user_name
                     """
@@ -403,7 +403,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
                   'delete_user_release',
                   '删除业务员时释放客户',
                   :remark,
-                  NOW()
+                  GETDATE()
                 FROM customers
                 WHERE assign_status = 'released'
                   AND transferable = 1
@@ -423,7 +423,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
             """
             UPDATE app_users
             SET status = 'deleted',
-                updated_at = NOW()
+                updated_at = GETDATE()
             WHERE id = :user_id
             """
         ),
@@ -471,10 +471,10 @@ def team_action_details(
     user = db.execute(
         text(
             """
-            SELECT id, username, display_name, role, status
+            SELECT TOP 1 id, username, display_name, role, status
             FROM app_users
             WHERE id = :user_id
-            LIMIT 1
+            
             """
         ),
         {"user_id": user_id},
@@ -500,7 +500,7 @@ def team_action_details(
         params["date_from"] = date_from
 
     if date_to:
-        where_sql += " AND ual.created_at < DATE_ADD(:date_to, INTERVAL 1 DAY)"
+        where_sql += " AND ual.created_at < DATEADD(DAY, 1, :date_to)"
         params["date_to"] = date_to
 
     total_row = db.execute(
@@ -542,7 +542,7 @@ def team_action_details(
             LEFT JOIN customers c ON c.id = ual.customer_id
             WHERE {where_sql}
             ORDER BY ual.created_at DESC, ual.id DESC
-            LIMIT :page_size OFFSET :offset
+            OFFSET :offset ROWS FETCH NEXT :page_size ROWS ONLY
             """
         ),
         params,
@@ -604,7 +604,7 @@ def team_performance(
         date_sql += " AND created_at >= :date_from"
         params["date_from"] = date_from
     if date_to:
-        date_sql += " AND created_at < DATE_ADD(:date_to, INTERVAL 1 DAY)"
+        date_sql += " AND created_at < DATEADD(DAY, 1, :date_to)"
         params["date_to"] = date_to
 
     users = db.execute(

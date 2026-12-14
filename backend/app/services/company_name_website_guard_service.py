@@ -437,7 +437,7 @@ def apply_website_company_name_guard_for_customer(
     dry_run: bool = False,
 ) -> dict[str, Any]:
     row = db.execute(text("""
-        SELECT
+        SELECT TOP 1
             c.id,
             c.company_name,
             c.company_name_normalized,
@@ -454,7 +454,7 @@ def apply_website_company_name_guard_for_customer(
         FROM customers c
         LEFT JOIN company_profiles cp ON cp.id = c.company_profile_id
         WHERE c.id=:id
-        LIMIT 1
+        
     """), {"id": customer_id}).mappings().first()
 
     if not row:
@@ -546,7 +546,7 @@ def apply_website_company_name_guard_for_customer(
             company_name_source = :company_name_source,
             company_name_guard_status = :company_name_guard_status,
             company_name_guard_notes = :company_name_guard_notes,
-            updated_at = NOW()
+            updated_at = GETDATE()
         WHERE id=:id
     """), {
         "id": customer_id,
@@ -674,7 +674,7 @@ def apply_website_company_name_guard_for_customer(
     dry_run: bool = False,
 ) -> dict[str, Any]:
     row = db.execute(text("""
-        SELECT
+        SELECT TOP 1
             c.id,
             c.company_name,
             c.company_name_normalized,
@@ -691,7 +691,7 @@ def apply_website_company_name_guard_for_customer(
         FROM customers c
         LEFT JOIN company_profiles cp ON cp.id = c.company_profile_id
         WHERE c.id=:id
-        LIMIT 1
+        
     """), {"id": customer_id}).mappings().first()
 
     if not row:
@@ -805,7 +805,7 @@ def apply_website_company_name_guard_for_customer(
             company_name_source = :company_name_source,
             company_name_guard_status = :company_name_guard_status,
             company_name_guard_notes = :company_name_guard_notes,
-            updated_at = NOW()
+            updated_at = GETDATE()
         WHERE id=:id
     """), {
         "id": customer_id,
@@ -974,7 +974,7 @@ def apply_website_company_name_guard_for_customer(
     dry_run: bool = False,
 ) -> dict[str, Any]:
     row = db.execute(text("""
-        SELECT
+        SELECT TOP 1
             c.id,
             c.company_name,
             c.company_name_normalized,
@@ -991,7 +991,7 @@ def apply_website_company_name_guard_for_customer(
         FROM customers c
         LEFT JOIN company_profiles cp ON cp.id = c.company_profile_id
         WHERE c.id=:id
-        LIMIT 1
+        
     """), {"id": customer_id}).mappings().first()
 
     if not row:
@@ -1109,7 +1109,7 @@ def apply_website_company_name_guard_for_customer(
             company_name_source = :company_name_source,
             company_name_guard_status = :company_name_guard_status,
             company_name_guard_notes = :company_name_guard_notes,
-            updated_at = NOW()
+            updated_at = GETDATE()
         WHERE id=:id
     """), {
         "id": customer_id,

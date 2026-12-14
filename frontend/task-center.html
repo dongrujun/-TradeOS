@@ -3,24 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>开发任务 · 铲子 TradeOS</title>
-
-  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <title>开发任务 · HX TradeOS</title>
 
   <link rel="stylesheet" href="./assets/css/base.css" />
   <link rel="stylesheet" href="./assets/css/topbar.css" />
-  <link rel="stylesheet" href="./assets/pages/task-center/task-center.css?v=20260418-v4" />
+  <link rel="stylesheet" href="./assets/pages/task-center/task-center.css?v=20261214-vanilla" />
 
   <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20260728.3" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-hx2" />
   <link rel="stylesheet" href="./assets/tradeos/tradeos-pages.css?v=20260728.3" />
+
+  <script src="./assets/common/js/hx-session.js?v=20261214-vanilla"></script>
+  <script>
+  (function () {
+    if (!window.HxSession || !HxSession.isLoggedIn()) {
+      location.replace("./login.html?next=" + encodeURIComponent("./task-center.html"));
+    }
+  })();
+  </script>
 </head>
 <body class="tradeos-ui" data-tradeos-page="tasks" data-tradeos-shell="always">
   <div id="taskCenterApp" class="task-center-page">
     <div class="task-center-shell">
       <header class="workspace-topbar">
         <div class="workspace-topbar__brand">
-          <div class="workspace-topbar__logo">T</div>
+          <div class="workspace-topbar__logo" aria-hidden="true">
+            <img src="./assets/tradeos/favicon.svg" alt="" width="28" height="28" />
+          </div>
           <div>
             <h1 class="workspace-topbar__title">开发任务</h1>
             <p class="workspace-topbar__desc">统一管理开发信草稿、审核、发送和客户响应</p>
@@ -31,64 +40,51 @@
           <a href="index.html" class="workspace-tab">客户发现</a>
           <a href="index.html" class="workspace-tab">客户资产</a>
           <a href="task-center.html" class="workspace-tab is-active">开发任务</a>
-          <button type="button" class="workspace-tab" @click="openBatchCreateModal">批量生成任务</button>
+          <button type="button" class="workspace-tab" id="btnOpenBatchCreateTop">批量生成任务</button>
           <a href="dashboard.html" class="workspace-tab">数据看板</a>
+          <a href="erp-customers.html" class="workspace-tab">ERP 客户</a>
           <a data-admin-only-team="1" href="team-dashboard.html" class="workspace-tab js-admin-only-team-entry" style="display:none;">团队协作</a>
           <a href="index.html" class="workspace-tab">返回工作台</a>
         </div>
       </header>
 
-      <section class="task-stats-grid">
+      <section class="task-stats-grid" id="taskStatsGrid">
         <div class="task-stat-card">
           <div class="task-stat-card__label">全部任务</div>
-          <div class="task-stat-card__value">{{ stats.total }}</div>
+          <div class="task-stat-card__value" id="statTotal">0</div>
         </div>
-
         <div class="task-stat-card">
           <div class="task-stat-card__label">草稿</div>
-          <div class="task-stat-card__value">{{ stats.draft }}</div>
+          <div class="task-stat-card__value" id="statDraft">0</div>
         </div>
-
         <div class="task-stat-card">
           <div class="task-stat-card__label">待审核</div>
-          <div class="task-stat-card__value">{{ stats.pending }}</div>
+          <div class="task-stat-card__value" id="statPending">0</div>
         </div>
-
         <div class="task-stat-card">
           <div class="task-stat-card__label">已发送</div>
-          <div class="task-stat-card__value">{{ stats.sent }}</div>
+          <div class="task-stat-card__value" id="statSent">0</div>
         </div>
-
         <div class="task-stat-card">
           <div class="task-stat-card__label">发送失败</div>
-          <div class="task-stat-card__value">{{ stats.failed }}</div>
+          <div class="task-stat-card__value" id="statFailed">0</div>
         </div>
-
         <div class="task-stat-card">
           <div class="task-stat-card__label">已回复</div>
-          <div class="task-stat-card__value">{{ stats.replied }}</div>
+          <div class="task-stat-card__value" id="statReplied">0</div>
         </div>
       </section>
 
       <section class="task-scene-bar">
         <div class="task-scene-bar__label">触达场景</div>
-        <div class="task-scene-tabs">
-          <button
-            v-for="item in sceneTabs"
-            :key="item.value"
-            @click="filters.scene = item.value"
-            :class="['task-scene-tab', filters.scene === item.value ? 'is-active' : '']"
-          >
-            {{ item.label }}
-          </button>
-        </div>
+        <div class="task-scene-tabs" id="sceneTabs"></div>
       </section>
 
       <section class="task-toolbar">
         <div class="task-toolbar__row task-toolbar__row--filters-grid">
           <div class="task-toolbar__search">
             <input
-              v-model="filters.keyword"
+              id="filterKeyword"
               type="text"
               placeholder="搜索公司名 / 联系人 / 邮件主题 / 负责人"
               class="task-input"
@@ -96,33 +92,29 @@
           </div>
 
           <div class="task-toolbar__date">
-            <input
-              v-model="filters.date"
-              type="date"
-              class="task-input"
-            />
+            <input id="filterDate" type="date" class="task-input" />
           </div>
 
-          <select v-model="filters.ownerScope" class="task-input">
+          <select id="filterOwnerScope" class="task-input">
             <option value="all">全部负责人</option>
             <option value="mine">我的任务</option>
             <option value="unassigned">待分配</option>
           </select>
 
-          <select v-model="filters.openLevel" class="task-input">
+          <select id="filterOpenLevel" class="task-input">
             <option value="">打开分阶</option>
             <option value="1">已打开1次+</option>
             <option value="2">已打开2次+</option>
             <option value="3">已打开3次+</option>
           </select>
 
-          <select v-model="filters.hasCalled" class="task-input">
+          <select id="filterHasCalled" class="task-input">
             <option value="">电话状态</option>
             <option value="1">已电话</option>
             <option value="0">未电话</option>
           </select>
 
-          <select v-model="filters.hasWechat" class="task-input">
+          <select id="filterHasWechat" class="task-input">
             <option value="">WhatsApp 状态</option>
             <option value="1">已加 WhatsApp</option>
             <option value="0">未加 WhatsApp</option>
@@ -130,65 +122,20 @@
         </div>
 
         <div class="task-toolbar__row task-toolbar__row--between">
-          <div class="task-status-tabs">
-            <button
-              v-for="item in statusTabs"
-              :key="item.value"
-              @click="filters.status = item.value"
-              :class="['task-status-tab', filters.status === item.value ? 'is-active' : '']"
-            >
-              {{ item.label }}
-            </button>
-          </div>
+          <div class="task-status-tabs" id="statusTabs"></div>
 
           <div class="task-batch-actions">
             <label class="task-checkbox">
-              <input
-                type="checkbox"
-                :checked="isAllSelected"
-                @change="toggleSelectAll"
-              />
+              <input type="checkbox" id="chkSelectAll" />
               <span>全选</span>
             </label>
 
-            <select
-              class="task-action-select"
-              v-model.number="bulkMailAccountId"
-              :disabled="mailLoading || batchAssigning"
-            >
-              <option :value="null">选择批量发件箱</option>
-              <option
-                v-for="account in mailAccounts"
-                :key="account.id"
-                :value="account.id"
-              >
-                {{ account.account_name }}（{{ account.email }}）
-              </option>
-            </select>
+            <select class="task-action-select" id="bulkMailAccountId"></select>
 
-            <button
-              class="task-action-btn"
-              @click="batchApplyMailAccount"
-              :disabled="batchAssigning || !selectedTaskIds.length"
-            >
-              {{ batchAssigning ? '应用中...' : '批量应用邮箱' }}
-            </button>
-
-            <button class="task-action-btn" @click="batchApprove">
-              批量审核
-            </button>
-
-            <button
-              class="task-action-btn task-action-btn--primary"
-              @click="batchSend"
-              :disabled="batchSending"
-            >
-              {{ batchSending ? '批量发送中...' : '批量发送' }}
-            </button>
-
-            <button class="task-action-btn task-action-btn--danger" @click="batchDelete">
-              批量删除
-            </button>
+            <button type="button" class="task-action-btn" id="btnBatchApplyMail">批量应用邮箱</button>
+            <button type="button" class="task-action-btn" id="btnBatchApprove">批量审核</button>
+            <button type="button" class="task-action-btn task-action-btn--primary" id="btnBatchSend">批量发送</button>
+            <button type="button" class="task-action-btn task-action-btn--danger" id="btnBatchDelete">批量删除</button>
           </div>
         </div>
       </section>
@@ -202,324 +149,94 @@
         <div class="task-col task-col--actions">操作</div>
       </section>
 
-      <section v-if="loading" class="task-empty-state">
+      <section id="taskLoading" class="task-empty-state" hidden>
         <div class="task-empty-state__icon">⏳</div>
         <h3 class="task-empty-state__title">任务加载中</h3>
         <p class="task-empty-state__desc">正在读取任务列表和发件邮箱。</p>
       </section>
 
-      <section v-else-if="filteredTasks.length" class="task-table-body">
-        <div
-          v-for="task in filteredTasks"
-          :key="task.id"
-          class="task-table task-table--row"
-        >
-          <div class="task-col task-col--check">
-            <input
-              type="checkbox"
-              :checked="selectedTaskIds.includes(task.id)"
-              @change="toggleTask(task.id)"
-            />
-          </div>
+      <section id="taskTableBody" class="task-table-body" hidden></section>
 
-          <div class="task-col task-col--company">
-            <div class="task-company-name">{{ task.company_name }}</div>
-            <div class="task-company-meta">
-              <span>{{ task.contact_name || '未填写联系人' }}</span>
-              <span>{{ task.email || '暂无邮箱' }}</span>
-              <span class="task-owner-mini">负责人：{{ task.owner_name || '待分配' }}</span>
-            </div>
-          </div>
-
-          <div class="task-col task-col--subject">
-            <div class="task-subject">{{ task.subject }}</div>
-            <div class="task-stage">场景：{{ getSceneLabel(task.scene_key) }}</div>
-          </div>
-
-          <div class="task-col task-col--status">
-            <div class="task-status-list">
-              <span :class="['task-pill', task.review_status === 'pending' ? 'task-pill--warn' : 'task-pill--ok']">
-                审核：{{ task.review_status }}
-              </span>
-
-              <span :class="['task-pill', task.send_status === 'sent' ? 'task-pill--ok' : task.send_status === 'failed' ? 'task-pill--danger' : 'task-pill--muted']">
-                发送：{{ task.send_status }}
-              </span>
-
-              <span :class="['task-pill', task.reply_status === 'replied' ? 'task-pill--ok' : 'task-pill--muted']">
-                回复：{{ task.reply_status }}
-              </span>
-            </div>
-          </div>
-
-          <div class="task-col task-col--meta">
-            <div class="task-meta-time">{{ task.updated_at || '--' }}</div>
-            <div class="task-meta-open">打开 {{ task.open_count || 0 }} 次 / Level {{ task.open_level || 0 }}</div>
-            <div class="task-meta-mailbox">发件箱：{{ getMailAccountLabel(task.mail_account_id) }}</div>
-          </div>
-
-          <div class="task-col task-col--actions">
-            <div class="task-row-actions">
-              <button class="task-row-btn" @click="openDrawer(task)">查看</button>
-              <button class="task-row-btn" @click="openDrawer(task); startEditTask()">编辑</button>
-              <button class="task-row-btn" @click="approveTask(task)">审核</button>
-              <button
-                class="task-row-btn task-row-btn--primary"
-                @click="sendTask(task)"
-                :disabled="sendingTaskIds.includes(task.id)"
-              >
-                {{ sendingTaskIds.includes(task.id) ? '发送中...' : '发送' }}
-              </button>
-              <button class="task-row-btn task-row-btn--danger" @click="deleteTask(task.id)">删除</button>
-            </div>
-          </div>
+      <section id="taskEmpty" class="task-empty-state" hidden>
+        <div class="task-empty-state__icon">📭</div>
+        <h3 class="task-empty-state__title" id="taskEmptyTitle">当前暂无任务</h3>
+        <p class="task-empty-state__desc">可以直接按数据库客户状态批量生成当前场景任务。</p>
+        <div class="task-empty-state__actions">
+          <button type="button" class="task-empty-state__btn" id="btnOpenBatchCreateEmpty">批量生成任务</button>
         </div>
       </section>
 
-      <section v-else class="task-empty-state">
-        <div class="task-empty-state__icon">📭</div>
-        <h3 class="task-empty-state__title">当前暂无{{ currentSceneLabel }}任务</h3>
-        <p class="task-empty-state__desc">
-          可以直接按数据库客户状态批量生成当前场景任务。
-        </p>
-        <div class="task-empty-state__actions">
-          <button
-            type="button"
-            class="task-empty-state__btn"
-            @click="openBatchCreateModal"
-          >
-            批量生成任务
-          </button>
+      <section class="task-pager" id="taskPager" hidden>
+        <div class="task-pager__info" id="taskPagerInfo"></div>
+        <div class="task-pager__actions">
+          <button type="button" class="task-action-btn" id="btnPrevPage">上一页</button>
+          <button type="button" class="task-action-btn" id="btnNextPage">下一页</button>
         </div>
       </section>
     </div>
 
-    <div
-      v-if="drawerVisible"
-      class="task-drawer-backdrop"
-      @click="closeDrawer"
-    ></div>
+    <div id="drawerBackdrop" class="task-drawer-backdrop" hidden></div>
 
-    <aside :class="['task-drawer', drawerVisible ? 'is-open' : '']">
+    <aside id="taskDrawer" class="task-drawer">
       <div class="task-drawer__header">
         <div>
           <div class="task-drawer__eyebrow">任务详情</div>
-          <h3 class="task-drawer__title">
-            {{ activeTask.company_name || '未选择任务' }}
-          </h3>
-          <p class="task-drawer__desc">
-            {{ activeTask.contact_name || '未填写联系人' }}
-            <span v-if="activeTask.email"> · {{ activeTask.email }}</span>
-          </p>
+          <h3 class="task-drawer__title" id="drawerTitle">未选择任务</h3>
+          <p class="task-drawer__desc" id="drawerDesc">未填写联系人</p>
         </div>
-
-        <button class="task-drawer__close" @click="closeDrawer">✕</button>
+        <button type="button" class="task-drawer__close" id="btnCloseDrawer">✕</button>
       </div>
 
-      <div class="task-drawer__body">
-        <section class="task-drawer-section">
-          <h4 class="task-drawer-section__title">客户信息</h4>
-          <div class="task-drawer-card">
-            <div class="task-drawer-line"><strong>公司：</strong>{{ activeTask.company_name || '--' }}</div>
-            <div class="task-drawer-line"><strong>联系人：</strong>{{ activeTask.contact_name || '--' }}</div>
-            <div class="task-drawer-line"><strong>邮箱：</strong>{{ activeTask.email || '--' }}</div>
-            <div class="task-drawer-line"><strong>场景：</strong>{{ getSceneLabel(activeTask.scene_key) }}</div>
-            <div class="task-drawer-line"><strong>负责人：</strong>{{ activeTask.owner_name || '待分配' }}</div>
-            <div class="task-drawer-line task-drawer-line--form">
-              <select class="task-edit-select" v-model="ownerDraft">
-                <option value="">待分配</option>
-                <option :value="getCurrentUserName()">{{ getCurrentUserName() }}</option>
-                <option v-for="owner in ownerOptions" :key="owner" :value="owner">{{ owner }}</option>
-              </select>
-              <button class="task-action-btn" @click="applyOwnerToActiveTask">应用负责人</button>
-            </div>
-          </div>
-        </section>
+      <div class="task-drawer__body" id="drawerBody"></div>
 
-        <section class="task-drawer-section">
-          <h4 class="task-drawer-section__title">发送设置</h4>
-          <div class="task-drawer-card">
-            <div class="task-drawer-line"><strong>当前发件箱：</strong>{{ getMailAccountLabel(activeTask.mail_account_id) }}</div>
-            <div class="task-drawer-line task-drawer-line--form">
-              <select
-                class="task-edit-select"
-                v-model.number="activeTask.mail_account_id"
-                @change="updateActiveTaskMailAccount"
-              >
-                <option :value="null">请选择发送邮箱</option>
-                <option
-                  v-for="account in mailAccounts"
-                  :key="account.id"
-                  :value="account.id"
-                >
-                  {{ account.account_name }}（{{ account.email }}）
-                </option>
-              </select>
-            </div>
-          </div>
-        </section>
-
-        <section class="task-drawer-section">
-          <h4 class="task-drawer-section__title">邮件主题</h4>
-
-          <div v-if="!isEditMode" class="task-drawer-card">
-            {{ activeTask.subject || '暂无主题' }}
-          </div>
-
-          <div v-else class="task-drawer-card">
-            <input
-              v-model="editForm.subject"
-              type="text"
-              class="task-edit-input"
-              placeholder="请输入邮件主题"
-            />
-          </div>
-        </section>
-
-        <section class="task-drawer-section">
-          <h4 class="task-drawer-section__title">邮件正文</h4>
-
-          <div v-if="!isEditMode" class="task-drawer-card task-drawer-card--body">
-            {{ activeTask.body || '暂无正文' }}
-          </div>
-
-          <div v-else class="task-drawer-card">
-            <textarea
-              v-model="editForm.body"
-              class="task-edit-textarea"
-              placeholder="请输入邮件正文"
-            ></textarea>
-          </div>
-        </section>
-
-        <section class="task-drawer-section">
-          <h4 class="task-drawer-section__title">状态记录</h4>
-          <div class="task-drawer-card">
-            <div class="task-drawer-line"><strong>审核状态：</strong>{{ activeTask.review_status || '--' }}</div>
-            <div class="task-drawer-line"><strong>发送状态：</strong>{{ activeTask.send_status || '--' }}</div>
-            <div class="task-drawer-line"><strong>回复状态：</strong>{{ activeTask.reply_status || '--' }}</div>
-            <div class="task-drawer-line"><strong>打开次数：</strong>{{ activeTask.open_count || 0 }}</div>
-            <div class="task-drawer-line"><strong>首次打开：</strong>{{ activeTask.first_opened_at || '--' }}</div>
-            <div class="task-drawer-line"><strong>最近打开：</strong>{{ activeTask.last_opened_at || '--' }}</div>
-            <div class="task-drawer-line"><strong>电话次数：</strong>{{ activeTask.call_count || 0 }}</div>
-            <div class="task-drawer-line"><strong>WhatsApp 次数：</strong>{{ activeTask.wechat_count || 0 }}</div>
-            <div class="task-drawer-line"><strong>错误信息：</strong>{{ activeTask.error_message || '--' }}</div>
-            <div class="task-drawer-line"><strong>更新时间：</strong>{{ activeTask.updated_at || '--' }}</div>
-          </div>
-        </section>
-
-        <section class="task-drawer-section">
-          <h4 class="task-drawer-section__title">事件时间轴</h4>
-          <div class="task-drawer-card" v-if="timelineLoading">正在加载事件时间轴...</div>
-          <div class="task-timeline" v-else-if="activeTaskEvents.length">
-            <div v-for="(eventItem, index) in activeTaskEvents" :key="`${eventItem.type}-${index}`" class="task-timeline__item">
-              <div class="task-timeline__dot"></div>
-              <div class="task-timeline__content">
-                <div class="task-timeline__title">{{ eventItem.title }}</div>
-                <div class="task-timeline__desc">{{ eventItem.desc || '--' }}</div>
-                <div class="task-timeline__time">{{ eventItem.time || '--' }}</div>
-              </div>
-            </div>
-          </div>
-          <div class="task-drawer-card" v-else>暂无事件时间轴</div>
-        </section>
-      </div>
-
-      <div class="task-drawer__footer">
-        <template v-if="!isEditMode">
-          <button class="task-action-btn" @click="startEditTask">编辑正文</button>
-          <button class="task-action-btn" @click="approveTask(activeTask)">审核通过</button>
-          <button
-            class="task-action-btn task-action-btn--primary"
-            @click="sendTask(activeTask)"
-            :disabled="sendingTaskIds.includes(activeTask.id)"
-          >
-            {{ sendingTaskIds.includes(activeTask.id) ? '发送中...' : '立即发送' }}
-          </button>
-        </template>
-
-        <template v-else>
-          <button class="task-action-btn" @click="cancelEditTask">取消</button>
-          <button class="task-action-btn task-action-btn--primary" @click="saveTaskContent">保存内容</button>
-        </template>
-      </div>
+      <div class="task-drawer__footer" id="drawerFooter"></div>
     </aside>
 
-    <div
-      v-if="batchCreateModalVisible"
-      class="task-create-backdrop"
-      @click="closeBatchCreateModal"
-    ></div>
+    <div id="batchCreateBackdrop" class="task-create-backdrop" hidden></div>
 
-    <section :class="['task-create-modal', batchCreateModalVisible ? 'is-open' : '']">
+    <section id="batchCreateModal" class="task-create-modal">
       <div class="task-create-modal__header">
         <div>
-          
           <h3 class="task-create-modal__title">批量生成任务</h3>
           <p class="task-create-modal__desc">直接按数据库客户状态批量生成开发信草稿。</p>
         </div>
-
-        <button class="task-create-modal__close" @click="closeBatchCreateModal">✕</button>
+        <button type="button" class="task-create-modal__close" id="btnCloseBatchCreate">✕</button>
       </div>
 
       <div class="task-create-modal__body">
         <div class="task-create-grid">
           <div class="task-create-field">
             <label class="task-create-label">触达场景</label>
-            <select v-model="batchCreateForm.scene_key" class="task-create-select">
-              <option
-                v-for="item in sceneTabs"
-                :key="item.value"
-                :value="item.value"
-              >
-                {{ item.label }}
-              </option>
-            </select>
+            <select id="batchSceneKey" class="task-create-select"></select>
           </div>
 
           <div class="task-create-field">
             <label class="task-create-label">客户来源</label>
-            <select v-model="batchCreateForm.customer_source" class="task-create-select">
-              <option
-                v-for="item in batchSources"
-                :key="item.value"
-                :value="item.value"
-              >
-                {{ item.label }}
-              </option>
-            </select>
+            <select id="batchCustomerSource" class="task-create-select"></select>
           </div>
 
           <div class="task-create-field">
             <label class="task-create-label">发送邮箱</label>
-            <select v-model.number="batchCreateForm.mail_account_id" class="task-create-select">
-              <option :value="null">请选择发送邮箱</option>
-              <option
-                v-for="account in mailAccounts"
-                :key="account.id"
-                :value="account.id"
-              >
-                {{ account.account_name }}（{{ account.email }}）
-              </option>
-            </select>
+            <select id="batchMailAccountId" class="task-create-select"></select>
           </div>
 
           <div class="task-create-field">
             <label class="task-create-label">生成数量</label>
             <input
-              v-model.number="batchCreateForm.limit"
+              id="batchLimit"
               type="number"
               min="1"
               max="200"
               class="task-create-input"
               placeholder="请输入生成数量"
+              value="10"
             />
           </div>
 
           <div class="task-create-field task-create-field--full">
             <label class="task-create-label">生成说明</label>
             <textarea
-              v-model="batchCreateForm.remark"
+              id="batchRemark"
               class="task-create-textarea task-create-textarea--sm"
               placeholder="这轮备注只做前端记录提示，不入库。"
             ></textarea>
@@ -528,52 +245,49 @@
       </div>
 
       <div class="task-create-modal__footer">
-        <button class="task-action-btn" @click="closeBatchCreateModal">取消</button>
-        <button
-          class="task-action-btn task-action-btn--primary"
-          @click="batchCreateTasks"
-          :disabled="batchCreating"
-        >
-          {{ batchCreating ? '生成中...' : '确认生成' }}
-        </button>
+        <button type="button" class="task-action-btn" id="btnCancelBatchCreate">取消</button>
+        <button type="button" class="task-action-btn task-action-btn--primary" id="btnConfirmBatchCreate">确认生成</button>
       </div>
     </section>
   </div>
 
   <script src="./assets/common/js/auth-fetch.js?v=20260514-user-identity-fix"></script>
-  <script src="./assets/pages/task-center/task-center.js?v=20260418-v4"></script>
+  <script src="./assets/common/js/hx-dom.js?v=20261214-vanilla"></script>
+  <script src="./assets/pages/task-center/task-center.js?v=20261214-vanilla"></script>
 
-
-<script>
-(function strictAdminOnlyTeamDashboardEntry() {
-  function getRole() {
-    try {
-      var raw = localStorage.getItem("tradeos_session_v1");
-      if (!raw) return "";
-      var session = JSON.parse(raw);
-      return String(session && session.currentUser && session.currentUser.role || "").toLowerCase();
-    } catch (e) {
-      return "";
+  <script>
+  (function strictAdminOnlyTeamDashboardEntry() {
+    function getRole() {
+      try {
+        if (window.HxSession && HxSession.getUser) {
+          return String((HxSession.getUser() || {}).role || "").toLowerCase();
+        }
+        var raw = localStorage.getItem("tradeos_session_v1");
+        if (!raw) return "";
+        var session = JSON.parse(raw);
+        return String(session && session.currentUser && session.currentUser.role || "").toLowerCase();
+      } catch (e) {
+        return "";
+      }
     }
-  }
 
-  function apply() {
-    var isAdmin = getRole() === "admin";
-    document.querySelectorAll('[data-admin-only-team="1"]').forEach(function(el) {
-      el.style.display = isAdmin ? "" : "none";
-    });
-  }
+    function apply() {
+      var isAdmin = getRole() === "admin";
+      document.querySelectorAll('[data-admin-only-team="1"]').forEach(function (el) {
+        el.style.display = isAdmin ? "" : "none";
+      });
+    }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", apply);
-  } else {
-    apply();
-  }
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", apply);
+    } else {
+      apply();
+    }
 
-  window.addEventListener("storage", apply);
-})();
-</script>
+    window.addEventListener("storage", apply);
+  })();
+  </script>
 
-  <script src="./assets/tradeos/tradeos-shell.js?v=20260728.3"></script>
+  <script src="./assets/tradeos/tradeos-shell.js?v=20261214-hx2"></script>
 </body>
 </html>

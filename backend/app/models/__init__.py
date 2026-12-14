@@ -9,3 +9,4 @@ from app.models.discovered_website import DiscoveredWebsite
 from app.models.mail_account import MailAccount
 from app.models.outreach_task import OutreachTask
 from app.models.email_event import EmailEvent
+from app.models.erp_customer import ErpCustomerCache

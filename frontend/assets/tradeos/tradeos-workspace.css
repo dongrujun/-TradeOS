@@ -1,11 +1,25 @@
+/* 降低隐藏面板与大列表的布局开销 */
+body.tradeos-ui .workspace-main {
+  content-visibility: auto;
+  contain: layout style;
+}
+body.tradeos-ui .agent-layout,
+body.tradeos-ui .dashboard-layout,
+body.tradeos-ui .brain-workspace,
+body.tradeos-ui .crm-workspace-panel {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 900px;
+}
+
 /* Entry and authentication */
 body.tradeos-ui .entry-screen,
 body.tradeos-ui .login-screen {
   min-height: 100vh !important;
   padding: 24px !important;
   background:
-    radial-gradient(circle at 70% 20%, rgba(241,101,47,.13), transparent 32%),
-    linear-gradient(145deg, #f7f6f2 0%, #ecebe5 100%) !important;
+    radial-gradient(circle at 78% 12%, rgba(52,211,153,.18), transparent 34%),
+    radial-gradient(circle at 12% 88%, rgba(18,22,29,.08), transparent 40%),
+    linear-gradient(145deg, #eef3f7 0%, #e4ebf1 100%) !important;
 }
 body.tradeos-ui .entry-screen { display: grid !important; place-items: center !important; }
 body.tradeos-ui .entry-screen__bg { display: none !important; }
@@ -48,7 +62,7 @@ body.tradeos-ui .entry-screen__subtitle {
 }
 body.tradeos-ui .entry-screen__actions { justify-content: flex-start !important; margin-top: 36px !important; gap: 10px !important; }
 body.tradeos-ui .entry-screen__btn { min-height: 48px !important; padding: 0 22px !important; border-radius: 12px !important; font-weight: 680 !important; }
-body.tradeos-ui .entry-screen__btn--primary { background: var(--to-accent) !important; color: #fff !important; box-shadow: 0 10px 26px rgba(241,101,47,.22) !important; }
+body.tradeos-ui .entry-screen__btn--primary { background: var(--to-accent) !important; color: #fff !important; box-shadow: 0 10px 26px rgba(15,159,110,.28) !important; }
 body.tradeos-ui .entry-screen__btn--primary:hover { background: var(--to-accent-hover) !important; }
 body.tradeos-ui .entry-screen__btn--ghost { border: 1px solid var(--to-line-strong) !important; background: #fff !important; color: var(--to-text) !important; }
 
@@ -63,8 +77,36 @@ body.tradeos-ui .login-card {
   backdrop-filter: blur(22px);
 }
 body.tradeos-ui .login-card__head { align-items: center !important; gap: 14px !important; padding: 30px 30px 20px !important; border-bottom: 0 !important; background: transparent !important; }
-body.tradeos-ui .login-card__logo { width: 44px !important; height: 44px !important; border-radius: 13px !important; background: var(--to-accent) !important; color: #fff !important; box-shadow: 0 8px 22px rgba(241,101,47,.22) !important; font-size: 0 !important; }
-body.tradeos-ui .login-card__logo::after { content: "铲"; font-size: 16px; font-weight: 760; }
+body.tradeos-ui .login-card__logo {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 13px !important;
+  background: #12161d !important;
+  color: #fff !important;
+  box-shadow: 0 8px 22px rgba(18,22,29,.22) !important;
+  font-size: 0 !important;
+  overflow: hidden !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+body.tradeos-ui .login-card__logo img {
+  width: 44px !important;
+  height: 44px !important;
+  display: block !important;
+}
+body.tradeos-ui .workspace-topbar__logo {
+  background: #12161d !important;
+  box-shadow: 0 8px 22px rgba(18,22,29,.18) !important;
+  overflow: hidden !important;
+  font-size: 0 !important;
+}
+body.tradeos-ui .workspace-topbar__logo img {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  object-fit: cover !important;
+}
 body.tradeos-ui .login-card__title { margin: 0 !important; color: var(--to-text) !important; font-size: 20px !important; font-weight: 730 !important; letter-spacing: -.03em !important; }
 body.tradeos-ui .login-card__desc { margin: 5px 0 0 !important; color: var(--to-text-3) !important; font-size: 12px !important; }
 body.tradeos-ui .login-card__body { padding: 8px 30px 30px !important; }

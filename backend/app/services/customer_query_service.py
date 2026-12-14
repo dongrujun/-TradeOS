@@ -101,7 +101,7 @@ def _get_table_columns(db: Session, table_name: str) -> set[str]:
             """
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -171,28 +171,29 @@ def _sync_missing_customer_discovery_source(db: Session) -> None:
     try:
         db.execute(
             text("""
-                UPDATE customers c
-                JOIN discovered_websites dw
-                  ON (
-                    LOWER(SUBSTRING_INDEX(REPLACE(REPLACE(REPLACE(COALESCE(c.website, ''), 'https://', ''), 'http://', ''), 'www.', ''), '/', 1))
-                    = LOWER(REPLACE(COALESCE(dw.domain, ''), 'www.', ''))
-                    OR LOWER(REPLACE(COALESCE(dw.candidate_url, ''), 'www.', ''))
-                    LIKE CONCAT(
-                      '%',
-                      LOWER(SUBSTRING_INDEX(REPLACE(REPLACE(REPLACE(COALESCE(c.website, ''), 'https://', ''), 'http://', ''), 'www.', ''), '/', 1)),
-                      '%'
-                    )
-                  )
-                JOIN discovery_tasks dt ON dt.id = dw.task_id
+                UPDATE c
                 SET
                   c.discovery_task_id = dt.id,
                   c.discovery_task_keyword = dt.keyword,
                   c.discovery_task_user_id = dt.created_by_user_id,
                   c.discovery_task_user_name = dt.created_by_user_name
+                FROM customers c
+                JOIN discovered_websites dw
+                  ON (
+                    LOWER(LEFT(REPLACE(REPLACE(REPLACE(COALESCE(c.website, ''), 'https://', ''), 'http://', ''), 'www.', ''), CHARINDEX('/', REPLACE(REPLACE(REPLACE(COALESCE(c.website, ''), 'https://', ''), 'http://', ''), 'www.', '') + '/') - 1))
+                    = LOWER(REPLACE(COALESCE(dw.domain, ''), 'www.', ''))
+                    OR LOWER(REPLACE(COALESCE(dw.candidate_url, ''), 'www.', ''))
+                    LIKE CONCAT(
+                      '%',
+                      LOWER(LEFT(REPLACE(REPLACE(REPLACE(COALESCE(c.website, ''), 'https://', ''), 'http://', ''), 'www.', ''), CHARINDEX('/', REPLACE(REPLACE(REPLACE(COALESCE(c.website, ''), 'https://', ''), 'http://', ''), 'www.', '') + '/') - 1)),
+                      '%'
+                    )
+                  )
+                JOIN discovery_tasks dt ON dt.id = dw.task_id
                 WHERE
                   (c.discovery_task_id IS NULL OR c.discovery_task_id = 0)
                   AND COALESCE(c.website, '') <> ''
-                  AND c.created_at >= DATE_SUB(NOW(), INTERVAL 14 DAY)
+                  AND c.created_at >= DATEADD(DAY, -14, GETDATE())
             """)
         )
         db.commit()
@@ -339,7 +340,7 @@ def get_customers_list(
         params["min_score"] = min_score
 
     if group_date:
-        where_clauses.append("DATE(c.created_at) = :group_date")
+        where_clauses.append("CAST(c.created_at AS DATE) = :group_date")
         params["group_date"] = group_date
 
     if has_email is True:
@@ -444,7 +445,7 @@ def get_customers_list(
     total_pages = math.ceil(total / page_size) if total > 0 else 0
 
     owner_select_sql = (
-        "COALESCE(c.owner_id, '') AS owner_id,\n            COALESCE(c.owner_name, '') AS owner_name,\n            DATE_FORMAT(c.assigned_at, '%Y-%m-%d %H:%i:%s') AS assigned_at,\n            COALESCE(c.assigned_by, '') AS assigned_by,"
+        "COALESCE(c.owner_id, '') AS owner_id,\n            COALESCE(c.owner_name, '') AS owner_name,\n            CONVERT(varchar(19), c.assigned_at, 120) AS assigned_at,\n            COALESCE(c.assigned_by, '') AS assigned_by,"
         if has_owner_columns
         else "'' AS owner_id,\n            '' AS owner_name,\n            '' AS assigned_at,\n            '' AS assigned_by,"
     )
@@ -514,7 +515,7 @@ def get_customers_list(
             END AS draft_level
         {base_sql}
         ORDER BY COALESCE(ot.last_task_updated_at, c.updated_at, c.created_at) DESC, c.id DESC
-        LIMIT :limit OFFSET :offset
+        OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
         """
     )
     rows = db.execute(list_sql, params).mappings().all()

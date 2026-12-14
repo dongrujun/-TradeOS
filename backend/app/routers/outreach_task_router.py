@@ -108,7 +108,7 @@ def _task_attr_get_columns(db: Session, table_name: str) -> Set[str]:
                 """
                 SELECT COLUMN_NAME
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE()
+                WHERE TABLE_CATALOG = DB_NAME()
                   AND TABLE_NAME = :table_name
                 """
             ),
@@ -145,10 +145,10 @@ def _task_attr_find_recent_task_rows(
         params["mail_account_id"] = mail_account_id
 
     if "updated_at" in task_columns:
-        where.append("updated_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)")
+        where.append("updated_at >= DATEADD(MINUTE, -30, GETDATE())")
         order_field = "updated_at"
     elif "created_at" in task_columns:
-        where.append("created_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)")
+        where.append("created_at >= DATEADD(MINUTE, -30, GETDATE())")
         order_field = "created_at"
     else:
         order_field = "id"
@@ -156,11 +156,11 @@ def _task_attr_find_recent_task_rows(
     rows = db.execute(
         text(
             f"""
-            SELECT id, customer_id
+            SELECT TOP 500 id, customer_id
             FROM outreach_tasks
             WHERE {" AND ".join(where)}
             ORDER BY {order_field} DESC, id DESC
-            LIMIT 500
+            
             """
         ).bindparams(bindparam("customer_ids", expanding=True)),
         params,
@@ -286,10 +286,10 @@ def _task_attr_log_email_sent(db: Session, *, user: dict, task_id: int, data=Non
         row = db.execute(
             text(
                 """
-                SELECT customer_id
+                SELECT TOP 1 customer_id
                 FROM outreach_tasks
                 WHERE id = :task_id
-                LIMIT 1
+                
                 """
             ),
             {"task_id": task_id},
@@ -319,7 +319,7 @@ def get_table_columns(db: Session, table_name: str) -> Set[str]:
             """
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -516,10 +516,10 @@ def batch_assign_mail_account(
             select_fields.append("status")
 
         mail_sql = f"""
-            SELECT {', '.join(select_fields)}
+            SELECT TOP 1 {', '.join(select_fields)}
             FROM mail_accounts
             WHERE id = :mail_account_id
-            LIMIT 1
+            
         """
 
         mail_account = db.execute(
@@ -546,7 +546,7 @@ def batch_assign_mail_account(
 
         set_clauses = ["mail_account_id = :mail_account_id"]
         if "updated_at" in task_columns:
-            set_clauses.append("updated_at = NOW()")
+            set_clauses.append("updated_at = GETDATE()")
 
         update_sql = f"""
             UPDATE outreach_tasks

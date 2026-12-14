@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 import io
 import json
 from typing import Literal, Optional, List, Set
-from sqlalchemy import text, bindparam
+from sqlalchemy import text, bindparam, cast, Date
 
 from app.core.database import get_db
 from app.models.customer import Customer
@@ -56,7 +56,7 @@ def get_table_columns(db: Session, table_name: str) -> Set[str]:
             """
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -217,7 +217,7 @@ def list_customers(
 @router.get("/daily-groups")
 def get_customer_daily_groups(db: Session = Depends(get_db)):
     try:
-        date_expr = func.date(Customer.created_at)
+        date_expr = cast(Customer.created_at, Date)
 
         rows = (
             db.query(
@@ -298,8 +298,8 @@ def assign_owner_to_customers(payload: CustomerAssignOwnerRequest, db: Session =
                 SET owner_name = :owner_name,
                     owner_id = :owner_id,
                     assigned_by = :assigned_by,
-                    assigned_at = CASE WHEN :owner_name IS NULL THEN NULL ELSE NOW() END,
-                    updated_at = NOW()
+                    assigned_at = CASE WHEN :owner_name IS NULL THEN NULL ELSE GETDATE() END,
+                    updated_at = GETDATE()
                 WHERE id IN :customer_ids
                 """
             ).bindparams(bindparam("customer_ids", expanding=True)),
@@ -315,7 +315,7 @@ def assign_owner_to_customers(payload: CustomerAssignOwnerRequest, db: Session =
                     SET assigned_to_name = :owner_name,
                         assigned_to_user_id = :owner_id,
                         updated_by = :assigned_by,
-                        updated_at = NOW()
+                        updated_at = GETDATE()
                     WHERE customer_id IN :customer_ids
                     """
                 ).bindparams(bindparam("customer_ids", expanding=True)),

@@ -42,7 +42,7 @@ def get_table_columns(db: Session, table_name: str) -> Set[str]:
             """
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -88,7 +88,7 @@ def do_update_customer(customer_id: int, payload: CustomerUpdateRequest, db: Ses
         raise HTTPException(status_code=500, detail="customers 表不存在或无法读取字段")
 
     exists = db.execute(
-        text("SELECT id FROM customers WHERE id = :id LIMIT 1"),
+        text("SELECT TOP 1 id FROM customers WHERE id = :id "),
         {"id": customer_id},
     ).fetchone()
 
@@ -104,7 +104,7 @@ def do_update_customer(customer_id: int, payload: CustomerUpdateRequest, db: Ses
 
     for key, value in update_data.items():
         if value == "__NOW__":
-            set_clauses.append(f"{key} = NOW()")
+            set_clauses.append(f"{key} = GETDATE()")
         else:
             set_clauses.append(f"{key} = :{key}")
             params[key] = value

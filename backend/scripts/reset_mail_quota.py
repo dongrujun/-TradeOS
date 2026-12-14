@@ -24,7 +24,7 @@ try:
         cur.execute("""
             UPDATE mail_accounts
             SET used_today = 0,
-                updated_at = NOW()
+                updated_at = GETDATE()
             WHERE status = 'active'
         """)
         print(f"[{datetime.now()}] reset mail quota success, affected rows = {cur.rowcount}")

@@ -47,7 +47,7 @@ with conn.cursor() as cur:
 
     print("\n===== sample synced customers =====")
     cur.execute("""
-        SELECT
+        SELECT TOP 30
           id,
           company_name,
           website,
@@ -59,7 +59,7 @@ with conn.cursor() as cur:
         FROM customers
         WHERE discovery_task_id IS NOT NULL
         ORDER BY id DESC
-        LIMIT 30
+        
     """)
     for row in cur.fetchall():
         print(row)

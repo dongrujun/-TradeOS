@@ -31,13 +31,13 @@ def track_email_open(
         row = db.execute(
             text(
                 """
-                SELECT
+                SELECT TOP 1
                     id,
                     customer_id,
                     COALESCE(open_count, 0) AS open_count
                 FROM outreach_tasks
                 WHERE open_track_token = :token
-                LIMIT 1
+                
                 """
             ),
             {"token": token},
@@ -54,10 +54,10 @@ def track_email_open(
                     SET
                         open_count = COALESCE(open_count, 0) + 1,
                         read_status = 'opened',
-                        read_at = COALESCE(read_at, NOW()),
-                        first_opened_at = COALESCE(first_opened_at, NOW()),
-                        last_opened_at = NOW(),
-                        updated_at = NOW()
+                        read_at = COALESCE(read_at, GETDATE()),
+                        first_opened_at = COALESCE(first_opened_at, GETDATE()),
+                        last_opened_at = GETDATE(),
+                        updated_at = GETDATE()
                     WHERE id = :task_id
                     """
                 ),
@@ -89,9 +89,9 @@ def track_email_open(
                         'opened',
                         :event_value,
                         'tracking_pixel',
-                        NOW(),
+                        GETDATE(),
                         :raw_payload,
-                        NOW()
+                        GETDATE()
                     )
                     """
                 ),

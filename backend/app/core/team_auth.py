@@ -184,10 +184,10 @@ def resolve_user_from_db(db: Session, user: Dict[str, Any]) -> Dict[str, Any]:
             row = db.execute(
                 text(
                     """
-                    SELECT id, username, display_name, role, status
+                    SELECT TOP 1 id, username, display_name, role, status
                     FROM app_users
                     WHERE id = :id
-                    LIMIT 1
+                    
                     """
                 ),
                 {"id": uid},
@@ -200,10 +200,10 @@ def resolve_user_from_db(db: Session, user: Dict[str, Any]) -> Dict[str, Any]:
             row = db.execute(
                 text(
                     """
-                    SELECT id, username, display_name, role, status
+                    SELECT TOP 1 id, username, display_name, role, status
                     FROM app_users
                     WHERE username = :username
-                    LIMIT 1
+                    
                     """
                 ),
                 {"username": username},
@@ -229,7 +229,7 @@ def table_columns(db: Session, table_name: str) -> set[str]:
             """
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -244,7 +244,7 @@ def table_exists(db: Session, table_name: str) -> bool:
             """
             SELECT COUNT(*)
             FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),

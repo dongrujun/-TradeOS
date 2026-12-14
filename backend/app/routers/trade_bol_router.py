@@ -38,7 +38,7 @@ def get_customer_trade_bol_summary(customer_id: int):
     db = SessionLocal()
     try:
         customer = db.execute(text("""
-            SELECT
+            SELECT TOP 1
               id,
               company_name,
               customs_query_name,
@@ -48,11 +48,11 @@ def get_customer_trade_bol_summary(customer_id: int):
               website
             FROM customers
             WHERE id=:customer_id
-            LIMIT 1
+            
         """), {"customer_id": customer_id}).mappings().first()
 
         summary = db.execute(text("""
-            SELECT
+            SELECT TOP 1
               id,
               customer_id,
               provider,
@@ -78,11 +78,11 @@ def get_customer_trade_bol_summary(customer_id: int):
             FROM customer_trade_summary
             WHERE customer_id=:customer_id
               AND provider='apify_importyeti'
-            LIMIT 1
+            
         """), {"customer_id": customer_id}).mappings().first()
 
         shipments = db.execute(text("""
-            SELECT
+            SELECT TOP 30
               id,
               customer_id,
               record_type,
@@ -119,11 +119,11 @@ def get_customer_trade_bol_summary(customer_id: int):
             WHERE customer_id=:customer_id
               AND provider='apify_importyeti'
             ORDER BY shipment_date DESC, id DESC
-            LIMIT 30
+            
         """), {"customer_id": customer_id}).mappings().all()
 
         latest_runs = db.execute(text("""
-            SELECT
+            SELECT TOP 5
               id,
               customer_id,
               provider,
@@ -139,7 +139,7 @@ def get_customer_trade_bol_summary(customer_id: int):
             FROM customer_trade_runs
             WHERE customer_id=:customer_id
             ORDER BY id DESC
-            LIMIT 5
+            
         """), {"customer_id": customer_id}).mappings().all()
 
         summary_dict = _row_to_dict(summary)
@@ -217,7 +217,7 @@ def list_trade_bol_ready_customers(
             ORDER BY
               CASE WHEN s.id IS NULL THEN 0 ELSE 1 END ASC,
               c.id DESC
-            LIMIT :limit OFFSET :offset
+            OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
         """), {
             "limit": limit,
             "offset": offset,

@@ -6,6 +6,8 @@ from app.routers.whatsapp_router import router as whatsapp_router
 依赖: 依赖 config、database、logger 以及各 routers
 删除建议: 不能删；删了服务无法启动
 """
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -37,6 +39,7 @@ from app.routers.marketing_signal_router import router as marketing_signal_route
 from app.routers.company_intelligence_router import router as company_intelligence_router
 from app.routers.trade_bol_router import router as trade_bol_router
 from app.routers.business_profile_router import router as business_profile_router
+from app.routers.erp_sync_router import router as erp_sync_router
 
 
 from app.modules.outreach.router import router as outreach_router
@@ -82,15 +85,23 @@ app.include_router(company_intelligence_router)
 app.include_router(outreach_router, prefix="/api")
 app.include_router(trade_bol_router)
 app.include_router(business_profile_router, prefix="/api")
+app.include_router(erp_sync_router)
+
+# 本机单进程托管前端（可选）：设置 FRONTEND_DIR 后，同一个端口同时提供 /api 与静态页，
+# 省掉 nginx/反向代理。Docker 部署走 nginx，不需要设置。
+# 注意：静态挂载必须留在文件最后，否则 Mount("/") 会吞掉后面注册的 /health 等路由。
+_frontend_dir = os.getenv("FRONTEND_DIR", "").strip()
+_frontend_mounted = bool(_frontend_dir and os.path.isdir(_frontend_dir))
 
 
-@app.get("/")
-def root():
-    logger.info("Root endpoint requested")
-    return {
-        "success": True,
-        "message": f"{settings.APP_NAME} is running",
-    }
+if not _frontend_mounted:
+    @app.get("/")
+    def root():
+        logger.info("Root endpoint requested")
+        return {
+            "success": True,
+            "message": f"{settings.APP_NAME} is running",
+        }
 
 
 @app.get("/health")
@@ -112,3 +123,10 @@ def db_check():
         return {"success": True, "message": "Database connected"}
     except Exception as e:
         return {"success": False, "error": str(e)}
+
+# 静态前端挂载放最后：Mount("/") 会匹配剩余全部路径
+if _frontend_mounted:
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/", StaticFiles(directory=_frontend_dir, html=True, check_dir=False), name="frontend")
+    logger.info(f"前端静态目录已挂载: {_frontend_dir}")
