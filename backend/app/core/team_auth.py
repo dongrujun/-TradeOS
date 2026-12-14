@@ -169,7 +169,7 @@ def user_from_headers_or_token(
 
 def resolve_user_from_db(db: Session, user: Dict[str, Any]) -> Dict[str, Any]:
     """
-    用 user_id / username 回查 app_users，解决中文用户名通过 Header 传输乱码的问题。
+    用 user_id / username 回查 trade_app_users，解决中文用户名通过 Header 传输乱码的问题。
     前端只要传 token 或 X-User-Id，后端自动补 display_name。
     """
     if not user:
@@ -191,7 +191,7 @@ def resolve_user_from_db(db: Session, user: Dict[str, Any]) -> Dict[str, Any]:
                 text(
                     """
                     SELECT TOP 1 id, username, display_name, role, status
-                    FROM app_users
+                    FROM trade_app_users
                     WHERE id = :id
                     
                     """
@@ -207,7 +207,7 @@ def resolve_user_from_db(db: Session, user: Dict[str, Any]) -> Dict[str, Any]:
                 text(
                     """
                     SELECT TOP 1 id, username, display_name, role, status
-                    FROM app_users
+                    FROM trade_app_users
                     WHERE username = :username
                     
                     """

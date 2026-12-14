@@ -12,7 +12,7 @@ from app.core.database import Base
 
 
 class Customer(Base):
-    __tablename__ = "customers"
+    __tablename__ = "trade_customers"
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     company_profile_id = Column(BigInteger, nullable=True, index=True)

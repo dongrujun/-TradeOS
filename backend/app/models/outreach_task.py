@@ -12,7 +12,7 @@ from app.core.database import Base
 
 
 class OutreachTask(Base):
-    __tablename__ = "outreach_tasks"
+    __tablename__ = "trade_outreach_tasks"
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
 

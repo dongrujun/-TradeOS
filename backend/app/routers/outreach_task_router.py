@@ -129,7 +129,7 @@ def _task_attr_find_recent_task_rows(
     if not customer_ids:
         return []
 
-    task_columns = _task_attr_get_columns(db, "outreach_tasks")
+    task_columns = _task_attr_get_columns(db, "trade_outreach_tasks")
     if not task_columns:
         return []
 
@@ -157,7 +157,7 @@ def _task_attr_find_recent_task_rows(
         text(
             f"""
             SELECT TOP 500 id, customer_id
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             WHERE {" AND ".join(where)}
             ORDER BY {order_field} DESC, id DESC
             
@@ -200,7 +200,7 @@ def _task_attr_log_email_drafts(
             text(
                 """
                 SELECT id, customer_id
-                FROM outreach_tasks
+                FROM trade_outreach_tasks
                 WHERE id IN :task_ids
                 """
             ).bindparams(bindparam("task_ids", expanding=True)),
@@ -218,7 +218,7 @@ def _task_attr_log_email_drafts(
     user_id = user.get("id")
     user_name = user.get("display_name") or user.get("username") or "未知用户"
 
-    task_columns = _task_attr_get_columns(db, "outreach_tasks")
+    task_columns = _task_attr_get_columns(db, "trade_outreach_tasks")
     task_ids = [int(row["id"]) for row in rows if row.get("id")]
 
     if task_ids:
@@ -245,7 +245,7 @@ def _task_attr_log_email_drafts(
             db.execute(
                 text(
                     f"""
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET {", ".join(set_parts)}
                     WHERE id IN :task_ids
                     """
@@ -287,7 +287,7 @@ def _task_attr_log_email_sent(db: Session, *, user: dict, task_id: int, data=Non
             text(
                 """
                 SELECT TOP 1 customer_id
-                FROM outreach_tasks
+                FROM trade_outreach_tasks
                 WHERE id = :task_id
                 
                 """
@@ -500,16 +500,16 @@ def batch_assign_mail_account(
         if not task_ids:
             raise HTTPException(status_code=400, detail="请选择任务")
 
-        task_columns = get_table_columns(db, "outreach_tasks")
+        task_columns = get_table_columns(db, "trade_outreach_tasks")
         if not task_columns:
-            raise HTTPException(status_code=500, detail="outreach_tasks 表不存在或无法读取字段")
+            raise HTTPException(status_code=500, detail="trade_outreach_tasks 表不存在或无法读取字段")
 
         if "mail_account_id" not in task_columns:
-            raise HTTPException(status_code=500, detail="outreach_tasks 表缺少 mail_account_id 字段")
+            raise HTTPException(status_code=500, detail="trade_outreach_tasks 表缺少 mail_account_id 字段")
 
-        mail_columns = get_table_columns(db, "mail_accounts")
+        mail_columns = get_table_columns(db, "trade_mail_accounts")
         if not mail_columns:
-            raise HTTPException(status_code=500, detail="mail_accounts 表不存在或无法读取字段")
+            raise HTTPException(status_code=500, detail="trade_mail_accounts 表不存在或无法读取字段")
 
         select_fields = ["id"]
         if "status" in mail_columns:
@@ -517,7 +517,7 @@ def batch_assign_mail_account(
 
         mail_sql = f"""
             SELECT TOP 1 {', '.join(select_fields)}
-            FROM mail_accounts
+            FROM trade_mail_accounts
             WHERE id = :mail_account_id
             
         """
@@ -536,7 +536,7 @@ def batch_assign_mail_account(
                 raise HTTPException(status_code=400, detail="该邮箱账号未启用，无法应用")
 
         existing_task_ids = db.execute(
-            text("SELECT id FROM outreach_tasks WHERE id IN :task_ids")
+            text("SELECT id FROM trade_outreach_tasks WHERE id IN :task_ids")
             .bindparams(bindparam("task_ids", expanding=True)),
             {"task_ids": task_ids},
         ).fetchall()
@@ -549,7 +549,7 @@ def batch_assign_mail_account(
             set_clauses.append("updated_at = GETDATE()")
 
         update_sql = f"""
-            UPDATE outreach_tasks
+            UPDATE trade_outreach_tasks
             SET {', '.join(set_clauses)}
             WHERE id IN :task_ids
         """

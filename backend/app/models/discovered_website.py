@@ -4,7 +4,7 @@ from app.core.database import Base
 
 
 class DiscoveredWebsite(Base):
-    __tablename__ = "discovered_websites"
+    __tablename__ = "trade_discovered_websites"
 
     id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
     task_id = Column(BigInteger, nullable=True, index=True)

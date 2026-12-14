@@ -2,7 +2,7 @@
 [FILE ROLE NOTE] 仪表盘统计服务
 功能: 负责首页 KPI、统计聚合、概览数据。
 调用方: dashboard_router.py
-依赖: 依赖 customers、outreach_tasks 等统计查询
+依赖: 依赖 trade_customers、trade_outreach_tasks 等统计查询
 删除建议: 不建议删；首页统计会不完整
 """
 from __future__ import annotations
@@ -98,7 +98,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(*)
-            FROM customers
+            FROM trade_customers
             """,
         )
 
@@ -106,7 +106,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(*)
-            FROM customers
+            FROM trade_customers
             WHERE COALESCE(TRIM(email), '') <> ''
             """,
         )
@@ -115,7 +115,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(*)
-            FROM customers
+            FROM trade_customers
             WHERE CAST(created_at AS DATE) = CAST(GETDATE() AS DATE)
             """,
         )
@@ -124,7 +124,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(*)
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             """,
         )
 
@@ -132,7 +132,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(*)
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             WHERE COALESCE(send_status, 'draft') = 'draft'
             """,
         )
@@ -141,7 +141,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(*)
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             WHERE COALESCE(send_status, '') = 'sent'
             """,
         )
@@ -150,7 +150,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(*)
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             WHERE COALESCE(send_status, '') = 'sent'
               AND CAST(sent_at AS DATE) = CAST(GETDATE() AS DATE)
             """,
@@ -160,7 +160,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(*)
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             WHERE COALESCE(open_count, 0) > 0
             """,
         )
@@ -169,7 +169,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(*)
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             WHERE COALESCE(reply_status, 'none') = 'replied'
             """,
         )
@@ -178,7 +178,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(DISTINCT customer_id)
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             WHERE COALESCE(send_status, '') = 'sent'
             """,
         )
@@ -187,7 +187,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(DISTINCT customer_id)
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             WHERE COALESCE(open_count, 0) > 0
             """,
         )
@@ -196,7 +196,7 @@ class DashboardService:
             db,
             """
             SELECT COUNT(DISTINCT customer_id)
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             WHERE COALESCE(reply_status, 'none') = 'replied'
             """,
         )
@@ -210,7 +210,7 @@ class DashboardService:
                 SELECT TOP 12
                     COALESCE(NULLIF(TRIM(industry), ''), '未分类') AS name,
                     COUNT(*) AS value
-                FROM customers
+                FROM trade_customers
                 WHERE COALESCE(TRIM(email), '') <> ''
                 GROUP BY COALESCE(NULLIF(TRIM(industry), ''), '未分类')
                 ORDER BY value DESC, name ASC
@@ -235,7 +235,7 @@ class DashboardService:
                 SELECT TOP 12
                     COALESCE(NULLIF(TRIM(province), ''), '未知省份') AS name,
                     COUNT(*) AS value
-                FROM customers
+                FROM trade_customers
                 WHERE COALESCE(TRIM(email), '') <> ''
                 GROUP BY COALESCE(NULLIF(TRIM(province), ''), '未知省份')
                 ORDER BY value DESC, name ASC
@@ -255,7 +255,7 @@ class DashboardService:
                 SELECT
                     CONVERT(varchar(10), sent_at, 23) AS stat_date,
                     COUNT(*) AS value
-                FROM outreach_tasks
+                FROM trade_outreach_tasks
                 WHERE sent_at IS NOT NULL
                   AND CAST(sent_at AS DATE) >= DATEADD(DAY, -6, CAST(GETDATE() AS DATE))
                   AND COALESCE(send_status, '') = 'sent'
@@ -319,7 +319,7 @@ class DashboardService:
                 SELECT TOP 20
                     COALESCE(NULLIF(TRIM(city_name), ''), '未知城市') AS name,
                     COUNT(*) AS value
-                FROM customers
+                FROM trade_customers
                 WHERE COALESCE(TRIM(email), '') <> ''
                   AND COALESCE(NULLIF(TRIM(province), ''), '未知省份') = :province
                 GROUP BY COALESCE(NULLIF(TRIM(city_name), ''), '未知城市')
@@ -389,7 +389,7 @@ class DashboardService:
             base_where = "COALESCE(TRIM(c.email), '') <> ''" + date_where
             count_sql = f"""
                 SELECT COUNT(*)
-                FROM customers c
+                FROM trade_customers c
                 WHERE {base_where}
             """
             list_sql = f"""
@@ -415,7 +415,7 @@ class DashboardService:
                     NULL AS last_opened_at,
                     NULL AS latest_reply_at,
                     'none' AS reply_status
-                FROM customers c
+                FROM trade_customers c
                 WHERE {base_where}
                 ORDER BY c.created_at DESC, c.id DESC
                 OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
@@ -431,8 +431,8 @@ class DashboardService:
 
             grouped_sql = f"""
                 SELECT c.id
-                FROM outreach_tasks ot
-                INNER JOIN customers c ON c.id = ot.customer_id
+                FROM trade_outreach_tasks ot
+                INNER JOIN trade_customers c ON c.id = ot.customer_id
                 WHERE {base_where}
                 GROUP BY c.id
             """
@@ -456,7 +456,7 @@ class DashboardService:
                     MAX(c.created_at) AS customer_created_at,
                     max(ot.id) AS latest_task_id,
                     (SELECT TOP 1 COALESCE(ot.subject, '')
-                       FROM outreach_tasks ot
+                       FROM trade_outreach_tasks ot
                       WHERE ot.customer_id = c.id AND {base_where}
                       ORDER BY ot.sent_at DESC, ot.id DESC) AS latest_subject,
                     MAX(ot.sent_at) AS latest_sent_at,
@@ -465,11 +465,11 @@ class DashboardService:
                     MAX(ot.last_opened_at) AS last_opened_at,
                     MAX(ot.reply_at) AS latest_reply_at,
                     (SELECT TOP 1 COALESCE(ot.reply_status, 'none')
-                       FROM outreach_tasks ot
+                       FROM trade_outreach_tasks ot
                       WHERE ot.customer_id = c.id AND {base_where}
                       ORDER BY ot.reply_at DESC, ot.sent_at DESC, ot.id DESC) AS reply_status
-                FROM outreach_tasks ot
-                INNER JOIN customers c ON c.id = ot.customer_id
+                FROM trade_outreach_tasks ot
+                INNER JOIN trade_customers c ON c.id = ot.customer_id
                 WHERE {base_where}
                 GROUP BY c.id
                 ORDER BY

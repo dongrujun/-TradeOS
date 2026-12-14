@@ -47,7 +47,7 @@ def _coalesce_expr(cols: set[str], names: list[str], alias: str, default: str = 
 
 
 def _email_open_join_sql(db: Session) -> str:
-    cols = _table_columns(db, "outreach_tasks")
+    cols = _table_columns(db, "trade_outreach_tasks")
 
     if not cols or "customer_id" not in cols:
         return """
@@ -65,7 +65,7 @@ def _email_open_join_sql(db: Session) -> str:
                 customer_id,
                 SUM(COALESCE(open_count, 0)) AS email_open_count,
                 {last_expr} AS last_email_opened_at
-              FROM outreach_tasks
+              FROM trade_outreach_tasks
               GROUP BY customer_id
             ) eos ON eos.customer_id = c.id
         """
@@ -78,7 +78,7 @@ def _email_open_join_sql(db: Session) -> str:
                 customer_id,
                 SUM(CASE WHEN read_status IN ('read', 'opened') THEN 1 ELSE 0 END) AS email_open_count,
                 {last_expr} AS last_email_opened_at
-              FROM outreach_tasks
+              FROM trade_outreach_tasks
               GROUP BY customer_id
             ) eos ON eos.customer_id = c.id
         """
@@ -86,7 +86,7 @@ def _email_open_join_sql(db: Session) -> str:
     return """
         LEFT JOIN (
           SELECT customer_id, 0 AS email_open_count, NULL AS last_email_opened_at
-          FROM outreach_tasks
+          FROM trade_outreach_tasks
           GROUP BY customer_id
         ) eos ON eos.customer_id = c.id
     """
@@ -99,7 +99,7 @@ def _interaction_join_sql() -> str:
             customer_id,
             SUM(CASE WHEN interaction_type IN ('phone_call', 'phone_called') THEN 1 ELSE 0 END) AS phone_count,
             SUM(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN 1 ELSE 0 END) AS wechat_count
-          FROM customer_interactions
+          FROM trade_customer_interactions
           GROUP BY customer_id
         ) ci ON ci.customer_id = c.id
 
@@ -250,7 +250,7 @@ def crm_customers(
     total = db.execute(
         text(f"""
             SELECT COUNT(*)
-            FROM customers c
+            FROM trade_customers c
             {interaction_join}
             {email_join}
             WHERE {where_sql}
@@ -283,7 +283,7 @@ def crm_customers(
               COALESCE(ual.last_action_user_name, '') AS last_action_user_name,
               ual.last_action_at
 
-            FROM customers c
+            FROM trade_customers c
             {interaction_join}
             {email_join}
             WHERE {where_sql}
@@ -318,7 +318,7 @@ def crm_customer_stats(db: Session = Depends(get_db)):
               SUM(CASE WHEN CAST(c.created_at AS DATE) = CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END) AS today_new_count,
               SUM(CASE WHEN c.created_at >= DATEADD(DAY, -7, GETDATE()) THEN 1 ELSE 0 END) AS week_new_count,
               SUM(CASE WHEN COALESCE(eos.email_open_count, 0) > 0 THEN 1 ELSE 0 END) AS email_opened_count
-            FROM customers c
+            FROM trade_customers c
             {email_join}
         """)
     ).mappings().fetchone()
@@ -331,7 +331,7 @@ def crm_customer_stats(db: Session = Depends(get_db)):
 
 @router.get("/customers/{customer_id}")
 def crm_customer_detail(customer_id: int, db: Session = Depends(get_db)):
-    cols = _table_columns(db, "customers")
+    cols = _table_columns(db, "trade_customers")
 
     ai_summary_expr = _coalesce_expr(
         cols,
@@ -397,7 +397,7 @@ def crm_customer_detail(customer_id: int, db: Session = Depends(get_db)):
               COALESCE(eos.email_open_count, 0) AS email_open_count,
               eos.last_email_opened_at
 
-            FROM customers c
+            FROM trade_customers c
             {interaction_join}
             {email_join}
             WHERE c.id = :customer_id
@@ -443,7 +443,7 @@ def crm_update_customer_remark(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    cols = _table_columns(db, "customers")
+    cols = _table_columns(db, "trade_customers")
     remark_col = _first_existing(cols, ["sales_note", "remark", "notes", "follow_up_note"])
 
     remark = (payload.remark or "").strip()
@@ -451,7 +451,7 @@ def crm_update_customer_remark(
     if remark_col:
         db.execute(
             text(f"""
-                UPDATE customers
+                UPDATE trade_customers
                 SET `{remark_col}` = :remark,
                     updated_at = GETDATE()
                 WHERE id = :customer_id

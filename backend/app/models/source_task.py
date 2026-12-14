@@ -4,7 +4,7 @@ from app.core.database import Base
 
 
 class SourceTask(Base):
-    __tablename__ = "source_tasks"
+    __tablename__ = "trade_source_tasks"
 
     id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
     task_type = Column(String(50), nullable=False)

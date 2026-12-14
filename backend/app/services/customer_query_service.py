@@ -2,7 +2,7 @@
 [FILE ROLE NOTE] 客户池聚合查询服务
 功能: 负责客户池列表查询、筛选、事件聚合字段拼装，如开发信次数、打开分阶、电话/微信次数等。
 调用方: customers.py 路由主查询
-依赖: 依赖 customers、outreach_tasks、customer_interactions、email_events
+依赖: 依赖 trade_customers、trade_outreach_tasks、trade_customer_interactions、trade_email_events
 删除建议: 不能删；客户池筛选与聚合字段会全部失效
 """
 import csv
@@ -165,7 +165,7 @@ def _build_workflow_tags(item: Dict[str, Any]) -> List[str]:
 def _sync_missing_customer_discovery_source(db: Session) -> None:
     """
     自动补齐客户来源任务信息：
-    discovery_tasks -> discovered_websites -> customers
+    trade_discovery_tasks -> trade_discovered_websites -> trade_customers
     只处理最近 14 天且 discovery_task_id 为空的客户，避免每次全表重扫。
     """
     try:
@@ -177,8 +177,8 @@ def _sync_missing_customer_discovery_source(db: Session) -> None:
                   c.discovery_task_keyword = dt.keyword,
                   c.discovery_task_user_id = dt.created_by_user_id,
                   c.discovery_task_user_name = dt.created_by_user_name
-                FROM customers c
-                JOIN discovered_websites dw
+                FROM trade_customers c
+                JOIN trade_discovered_websites dw
                   ON (
                     LOWER(LEFT(REPLACE(REPLACE(REPLACE(COALESCE(c.website, ''), 'https://', ''), 'http://', ''), 'www.', ''), CHARINDEX('/', REPLACE(REPLACE(REPLACE(COALESCE(c.website, ''), 'https://', ''), 'http://', ''), 'www.', '') + '/') - 1))
                     = LOWER(REPLACE(COALESCE(dw.domain, ''), 'www.', ''))
@@ -189,7 +189,7 @@ def _sync_missing_customer_discovery_source(db: Session) -> None:
                       '%'
                     )
                   )
-                JOIN discovery_tasks dt ON dt.id = dw.task_id
+                JOIN trade_discovery_tasks dt ON dt.id = dw.task_id
                 WHERE
                   (c.discovery_task_id IS NULL OR c.discovery_task_id = 0)
                   AND COALESCE(c.website, '') <> ''
@@ -390,7 +390,7 @@ def get_customers_list(
         else:
             where_clauses.append("COALESCE(ot.max_open_count, 0) >= 3")
 
-    customer_columns = _get_table_columns(db, "customers")
+    customer_columns = _get_table_columns(db, "trade_customers")
     has_owner_columns = {"owner_name", "owner_id", "assigned_at", "assigned_by"}.issubset(customer_columns)
 
     if replied is True:
@@ -418,7 +418,7 @@ def get_customers_list(
     where_sql = " AND ".join(where_clauses)
 
     base_sql = f"""
-        FROM customers c
+        FROM trade_customers c
         LEFT JOIN (
             SELECT
                 customer_id,
@@ -431,7 +431,7 @@ def get_customers_list(
                 SUM(CASE WHEN COALESCE(stage, '') <> 'first_touch' THEN 1 ELSE 0 END) AS followup_count,
                 MAX(last_opened_at) AS last_opened_at,
                 MAX(COALESCE(updated_at, created_at)) AS last_task_updated_at
-            FROM outreach_tasks
+            FROM trade_outreach_tasks
             GROUP BY customer_id
         ) ot ON ot.customer_id = c.id
         LEFT JOIN (
@@ -441,7 +441,7 @@ def get_customers_list(
                 SUM(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN 1 ELSE 0 END) AS wechat_count,
                 MAX(CASE WHEN interaction_type IN ('phone_call', 'phone_called') THEN created_at END) AS last_called_at,
                 MAX(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN created_at END) AS last_wechat_at
-            FROM customer_interactions
+            FROM trade_customer_interactions
             GROUP BY customer_id
         ) ci ON ci.customer_id = c.id
         WHERE {where_sql}

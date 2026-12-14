@@ -52,7 +52,7 @@ def refresh_discovered_website(
     try:
         row = db.execute(text("""
             SELECT TOP 1 id, task_id, domain, candidate_url, title, source_engine
-            FROM discovered_websites
+            FROM trade_discovered_websites
             WHERE id=:id
             
         """), {"id": discovered_website_id}).mappings().first()

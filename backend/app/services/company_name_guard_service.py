@@ -233,8 +233,8 @@ def apply_company_name_guard_for_customer(db: Session, customer_id: int) -> dict
             cp.company_name AS profile_company_name,
             cp.ai_summary AS profile_ai_summary,
             cp.main_products AS profile_main_products
-        FROM customers c
-        LEFT JOIN company_profiles cp ON cp.id = c.company_profile_id
+        FROM trade_customers c
+        LEFT JOIN trade_company_profiles cp ON cp.id = c.company_profile_id
         WHERE c.id=:id
         
     """), {"id": customer_id}).mappings().first()
@@ -254,7 +254,7 @@ def apply_company_name_guard_for_customer(db: Session, customer_id: int) -> dict
     result = normalize_company_name_candidates(candidates)
 
     db.execute(text("""
-        UPDATE customers
+        UPDATE trade_customers
         SET company_name_raw = COALESCE(NULLIF(company_name_raw, ''), :company_name_raw),
             company_name_normalized = :company_name_normalized,
             customs_query_name = :customs_query_name,
@@ -286,7 +286,7 @@ def apply_company_name_guard_for_profile(db: Session, company_profile_id: int) -
             official_site_url,
             ai_summary,
             main_products
-        FROM company_profiles
+        FROM trade_company_profiles
         WHERE id=:id
         
     """), {"id": company_profile_id}).mappings().first()
@@ -305,7 +305,7 @@ def apply_company_name_guard_for_profile(db: Session, company_profile_id: int) -
     result = normalize_company_name_candidates(candidates)
 
     db.execute(text("""
-        UPDATE company_profiles
+        UPDATE trade_company_profiles
         SET company_name_raw = COALESCE(NULLIF(company_name_raw, ''), :company_name_raw),
             company_name_normalized = :company_name_normalized,
             customs_query_name = :customs_query_name,

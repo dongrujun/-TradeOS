@@ -57,7 +57,7 @@ def _customer_exists(db: Session, customer_id: int) -> Dict[str, Any]:
                    owner_id,
                    owner_name,
                    company_name
-            FROM customers
+            FROM trade_customers
             WHERE id = :id
             
             """
@@ -72,10 +72,10 @@ def _customer_exists(db: Session, customer_id: int) -> Dict[str, Any]:
 
 
 def _insert_interaction(db: Session, data: Dict[str, Any]):
-    if not table_exists(db, "customer_interactions"):
+    if not table_exists(db, "trade_customer_interactions"):
         return
 
-    cols = table_columns(db, "customer_interactions")
+    cols = table_columns(db, "trade_customer_interactions")
     final = {k: v for k, v in data.items() if k in cols}
 
     if not final:
@@ -83,14 +83,14 @@ def _insert_interaction(db: Session, data: Dict[str, Any]):
 
     keys = list(final.keys())
     sql = f"""
-        INSERT INTO customer_interactions ({", ".join(keys)})
+        INSERT INTO trade_customer_interactions ({", ".join(keys)})
         VALUES ({", ".join(":" + k for k in keys)})
     """
     db.execute(text(sql), final)
 
 
 def _update_customer_dynamic(db: Session, customer_id: int, data: Dict[str, Any]):
-    cols = table_columns(db, "customers")
+    cols = table_columns(db, "trade_customers")
     final = {k: v for k, v in data.items() if k in cols}
 
     if not final:
@@ -106,7 +106,7 @@ def _update_customer_dynamic(db: Session, customer_id: int, data: Dict[str, Any]
             params[k] = v
 
     db.execute(
-        text(f"UPDATE customers SET {', '.join(sets)} WHERE id = :id"),
+        text(f"UPDATE trade_customers SET {', '.join(sets)} WHERE id = :id"),
         params,
     )
 
@@ -155,10 +155,10 @@ def _insert_assignment_log(
 
 
 def _sync_outreach_tasks_owner(db: Session, customer_ids: list[int], owner_id, owner_name, updated_by):
-    if not table_exists(db, "outreach_tasks"):
+    if not table_exists(db, "trade_outreach_tasks"):
         return
 
-    cols = table_columns(db, "outreach_tasks")
+    cols = table_columns(db, "trade_outreach_tasks")
     update_data = {}
 
     if "assigned_to_user_id" in cols:
@@ -185,7 +185,7 @@ def _sync_outreach_tasks_owner(db: Session, customer_ids: list[int], owner_id, o
     db.execute(
         text(
             f"""
-            UPDATE outreach_tasks
+            UPDATE trade_outreach_tasks
             SET {", ".join(sets)}
             WHERE customer_id IN :customer_ids
             """
@@ -199,7 +199,7 @@ def _require_action_user(db: Session, request: Request) -> Dict[str, Any]:
     """
     电话 / 微信 / 分配 / 释放动作必须识别到真实登录用户。
     优先从 Authorization token 解析；
-    如果 token 没带上，则用 X-User-Id 回查 app_users。
+    如果 token 没带上，则用 X-User-Id 回查 trade_app_users。
     """
     user = resolve_user_from_db(db, user_from_headers_or_token(request))
 

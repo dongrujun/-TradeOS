@@ -23,15 +23,15 @@ def enrich_company_profile_by_id(db: Session, company_profile_id: int) -> dict:
     if not company:
         raise ValueError("Company profile not found")
 
-    raw_pages = db.query(RawPage).filter(RawPage.domain == company.domain).all()
-    raw_page_ids = [x.id for x in raw_pages]
+    trade_raw_pages = db.query(RawPage).filter(RawPage.domain == company.domain).all()
+    raw_page_ids = [x.id for x in trade_raw_pages]
 
-    parsed_pages = []
+    trade_parsed_pages = []
     if raw_page_ids:
-        parsed_pages = db.query(ParsedPage).filter(ParsedPage.raw_page_id.in_(raw_page_ids)).all()
+        trade_parsed_pages = db.query(ParsedPage).filter(ParsedPage.raw_page_id.in_(raw_page_ids)).all()
 
     page_priority = {"about": 1, "home": 2, "product": 3, "contact": 4, "other": 5, "blog": 6}
-    parsed_pages = sorted(parsed_pages, key=lambda x: page_priority.get(x.page_type or "other", 99))
+    trade_parsed_pages = sorted(trade_parsed_pages, key=lambda x: page_priority.get(x.page_type or "other", 99))
 
     combined_text_parts = []
     titles = []
@@ -39,7 +39,7 @@ def enrich_company_profile_by_id(db: Session, company_profile_id: int) -> dict:
     phones = set()
     linkedin_url = company.linkedin_url or ""
 
-    for page in parsed_pages:
+    for page in trade_parsed_pages:
         if page.title:
             titles.append(page.title)
         if page.clean_text:
@@ -95,7 +95,7 @@ def enrich_company_profile_by_id(db: Session, company_profile_id: int) -> dict:
     db.commit()
     db.refresh(company)
 
-    # 同步到 customers
+    # 同步到 trade_customers
     customer = None
     if company.official_site_url:
         customer = db.query(Customer).filter(Customer.website == company.official_site_url).first()

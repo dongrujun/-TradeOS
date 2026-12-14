@@ -210,7 +210,7 @@ def get_customer_for_trade_bol(db: Session, customer_id: int) -> dict[str, Any]:
           company_name_confidence,
           domain,
           website
-        FROM customers
+        FROM trade_customers
         WHERE id=:id
         
     """), {"id": customer_id}).mappings().first()

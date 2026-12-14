@@ -4,12 +4,12 @@ from app.core.database import Base
 
 
 class AIAnalysisLog(Base):
-    __tablename__ = "ai_analysis_logs"
+    __tablename__ = "trade_ai_analysis_logs"
 
     id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
     company_profile_id = Column(
         BigInteger,
-        ForeignKey("company_profiles.id"),
+        ForeignKey("trade_company_profiles.id"),
         nullable=False,
         index=True,
     )

@@ -144,7 +144,7 @@ def canonicalize_official_site(source_url: str | None, fallback_domain: str | No
 def apply_official_site_guard_for_profile(db: Session, company_profile_id: int) -> dict[str, Any]:
     row = db.execute(text("""
         SELECT TOP 1 id, domain, root_domain, official_site_url, source_page_url
-        FROM company_profiles
+        FROM trade_company_profiles
         WHERE id=:id
         
     """), {"id": company_profile_id}).mappings().first()
@@ -166,7 +166,7 @@ def apply_official_site_guard_for_profile(db: Session, company_profile_id: int) 
     # 如果规范化后的 domain 已被其他 profile 占用，不强行覆盖 domain，避免 uniq_domain 冲突。
     conflict = db.execute(text("""
         SELECT TOP 1 id
-        FROM company_profiles
+        FROM trade_company_profiles
         WHERE domain=:domain
           AND id<>:id
         
@@ -177,7 +177,7 @@ def apply_official_site_guard_for_profile(db: Session, company_profile_id: int) 
 
     if conflict:
         db.execute(text("""
-            UPDATE company_profiles
+            UPDATE trade_company_profiles
             SET source_page_url = COALESCE(NULLIF(source_page_url, ''), :source_page_url),
                 official_site_url = :official_site_url,
                 root_domain = :root_domain,
@@ -197,7 +197,7 @@ def apply_official_site_guard_for_profile(db: Session, company_profile_id: int) 
         return guard
 
     db.execute(text("""
-        UPDATE company_profiles
+        UPDATE trade_company_profiles
         SET source_page_url = COALESCE(NULLIF(source_page_url, ''), :source_page_url),
             official_site_url = :official_site_url,
             domain = :domain,
@@ -219,7 +219,7 @@ def apply_official_site_guard_for_profile(db: Session, company_profile_id: int) 
 def apply_official_site_guard_for_customer(db: Session, customer_id: int) -> dict[str, Any]:
     row = db.execute(text("""
         SELECT TOP 1 id, domain, root_domain, website, source_page_url
-        FROM customers
+        FROM trade_customers
         WHERE id=:id
         
     """), {"id": customer_id}).mappings().first()
@@ -239,7 +239,7 @@ def apply_official_site_guard_for_customer(db: Session, customer_id: int) -> dic
     guard = canonicalize_official_site(source, row.get("domain") or row.get("root_domain"))
 
     db.execute(text("""
-        UPDATE customers
+        UPDATE trade_customers
         SET source_page_url = COALESCE(NULLIF(source_page_url, ''), :source_page_url),
             website = :official_site_url,
             domain = :domain,

@@ -21,7 +21,7 @@ from app.core.database import Base
 
 
 class ErpCustomerCache(Base):
-    __tablename__ = "erp_customer_cache"
+    __tablename__ = "trade_erp_customer_cache"
     __table_args__ = (
         UniqueConstraint("erp_company", "erp_cus_no", name="uq_erp_customer_company_no"),
     )

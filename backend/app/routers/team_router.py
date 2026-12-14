@@ -39,7 +39,7 @@ def list_users(db: Session = Depends(get_db)):
         text(
             """
             SELECT id, username, display_name, role, status, phone, email, created_at
-            FROM app_users
+            FROM trade_app_users
             WHERE COALESCE(status, 'active') <> 'deleted'
             ORDER BY id ASC
             """
@@ -65,7 +65,7 @@ def create_user(payload: CreateUserRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="username/display_name 不能为空")
 
     exists = db.execute(
-        text("SELECT TOP 1 id FROM app_users WHERE username = :username "),
+        text("SELECT TOP 1 id FROM trade_app_users WHERE username = :username "),
         {"username": username},
     ).fetchone()
 
@@ -75,7 +75,7 @@ def create_user(payload: CreateUserRequest, db: Session = Depends(get_db)):
     db.execute(
         text(
             """
-            INSERT INTO app_users
+            INSERT INTO trade_app_users
               (username, display_name, password_hash, role, status, phone, email, created_at, updated_at)
             VALUES
               (:username, :display_name, :password_hash, :role, :status, :phone, :email, GETDATE(), GETDATE())
@@ -117,7 +117,7 @@ def reset_user_password(user_id: int, payload: ResetPasswordRequest, db: Session
         text(
             """
             SELECT TOP 1 id, username, display_name
-            FROM app_users
+            FROM trade_app_users
             WHERE id = :user_id
             
             """
@@ -131,7 +131,7 @@ def reset_user_password(user_id: int, payload: ResetPasswordRequest, db: Session
     db.execute(
         text(
             """
-            UPDATE app_users
+            UPDATE trade_app_users
             SET password_hash = :password_hash,
                 updated_at = GETDATE()
             WHERE id = :user_id
@@ -161,7 +161,7 @@ def reset_user_password(user_id: int, payload: ResetPasswordRequest, db: Session
 def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Depends(get_db)):
     """
     删除业务员 = 软删除。
-    不物理删除 app_users，避免历史电话、微信、客户流转、贡献记录断链。
+    不物理删除 trade_app_users，避免历史电话、微信、客户流转、贡献记录断链。
     默认将该员工名下客户释放回公海；也支持转交给其他员工。
     """
     mode = (payload.mode or "release").strip().lower()
@@ -173,7 +173,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
         text(
             """
             SELECT TOP 1 id, username, display_name, role, status
-            FROM app_users
+            FROM trade_app_users
             WHERE id = :user_id
             
             """
@@ -209,7 +209,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
         db.execute(
             text(
                 """
-                UPDATE app_users
+                UPDATE trade_app_users
                 SET status = 'deleted',
                     updated_at = GETDATE()
                 WHERE id = :user_id
@@ -246,7 +246,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
                 text(
                     """
                     SELECT TOP 1 id, username, display_name, status
-                    FROM app_users
+                    FROM trade_app_users
                     WHERE id = :to_user_id
                     
                     """
@@ -265,7 +265,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
         result = db.execute(
             text(
                 """
-                UPDATE customers
+                UPDATE trade_customers
                 SET owner_id = :to_user_id,
                     owner_name = :to_user_name,
                     assigned_by = '系统-删除员工转交',
@@ -290,7 +290,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
             task_result = db.execute(
                 text(
                     """
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET assigned_to_user_id = :to_user_id,
                         assigned_to_name = :to_user_name,
                         updated_at = GETDATE()
@@ -327,7 +327,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
                   '删除业务员时转交客户',
                   :remark,
                   GETDATE()
-                FROM customers
+                FROM trade_customers
                 WHERE owner_id = :to_user_id
                   AND owner_name = :to_user_name
                 """
@@ -346,7 +346,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
         result = db.execute(
             text(
                 """
-                UPDATE customers
+                UPDATE trade_customers
                 SET owner_id = NULL,
                     owner_name = NULL,
                     assigned_by = '系统-删除员工释放',
@@ -369,7 +369,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
             task_result = db.execute(
                 text(
                     """
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET assigned_to_user_id = NULL,
                         assigned_to_name = NULL,
                         updated_at = GETDATE()
@@ -404,7 +404,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
                   '删除业务员时释放客户',
                   :remark,
                   GETDATE()
-                FROM customers
+                FROM trade_customers
                 WHERE assign_status = 'released'
                   AND transferable = 1
                   AND assigned_by = '系统-删除员工释放'
@@ -421,7 +421,7 @@ def delete_team_user(user_id: int, payload: DeleteUserRequest, db: Session = Dep
     db.execute(
         text(
             """
-            UPDATE app_users
+            UPDATE trade_app_users
             SET status = 'deleted',
                 updated_at = GETDATE()
             WHERE id = :user_id
@@ -472,7 +472,7 @@ def team_action_details(
         text(
             """
             SELECT TOP 1 id, username, display_name, role, status
-            FROM app_users
+            FROM trade_app_users
             WHERE id = :user_id
             
             """
@@ -539,7 +539,7 @@ def team_action_details(
               COALESCE(c.owner_name, '') AS owner_name,
               COALESCE(c.industry, '') AS industry
             FROM user_action_logs ual
-            LEFT JOIN customers c ON c.id = ual.customer_id
+            LEFT JOIN trade_customers c ON c.id = ual.customer_id
             WHERE {where_sql}
             ORDER BY ual.created_at DESC, ual.id DESC
             OFFSET :offset ROWS FETCH NEXT :page_size ROWS ONLY
@@ -611,7 +611,7 @@ def team_performance(
         text(
             """
             SELECT id, username, display_name, role, status
-            FROM app_users
+            FROM trade_app_users
             WHERE COALESCE(status, 'active') <> 'deleted'
             ORDER BY id ASC
             """
@@ -697,7 +697,7 @@ def team_performance(
         text(
             """
             SELECT owner_id, COALESCE(owner_name, '') AS owner_name, COUNT(*) AS cnt
-            FROM customers
+            FROM trade_customers
             WHERE COALESCE(owner_id, '') <> '' OR COALESCE(owner_name, '') <> ''
             GROUP BY owner_id, owner_name
             """

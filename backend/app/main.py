@@ -14,7 +14,8 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.logger import logger
-from app.core.database import engine
+from app.core.database import engine, legacy_db_ping
+from app.core.enterprise_db import enterprise_mode_enabled, resolve_request_company
 
 from app.routers.crawl import router as crawl_router
 from app.routers.parse import router as parse_router
@@ -114,6 +115,9 @@ if not _frontend_mounted:
 @app.on_event("startup")
 def _startup_tenant_schema():
     try:
+        if enterprise_mode_enabled():
+            logger.info("Enterprise DB mode: schema ensured per company on first use")
+            return
         from app.core.tenant import ensure_tenant_columns
 
         ensure_tenant_columns()
@@ -129,15 +133,39 @@ def health():
         "app_name": settings.APP_NAME,
         "environment": settings.APP_ENV,
         "status": "ok",
+        "enterprise_db": enterprise_mode_enabled(),
     }
 
 
 @app.get("/db-check")
 def db_check():
     try:
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        return {"success": True, "message": "Database connected"}
+        if enterprise_mode_enabled():
+            company = resolve_request_company()
+            if not company:
+                return {
+                    "success": True,
+                    "message": "Enterprise DB mode on; pass auth / TRADEOS_DEV_COMPANY to probe a company DB",
+                    "enterprise_db": True,
+                    "platform_configured": True,
+                }
+            from app.core.enterprise_db import open_enterprise_session
+
+            db = open_enterprise_session(company)
+            try:
+                row = db.execute(text("SELECT DB_NAME() AS db_name")).mappings().fetchone()
+                return {
+                    "success": True,
+                    "message": "Enterprise database connected",
+                    "enterprise_db": True,
+                    "company_code": company,
+                    "db_name": (row or {}).get("db_name"),
+                }
+            finally:
+                db.close()
+        if legacy_db_ping():
+            return {"success": True, "message": "Database connected", "enterprise_db": False}
+        return {"success": False, "error": "legacy database ping failed"}
     except Exception as e:
         return {"success": False, "error": str(e)}
 

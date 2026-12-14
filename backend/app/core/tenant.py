@@ -1,12 +1,8 @@
 """Tenant (ERP company) scoping helpers."""
 from __future__ import annotations
 
-from typing import Optional
+from sqlalchemy.orm import Query
 
-from sqlalchemy import text
-from sqlalchemy.orm import Query, Session
-
-from app.core.database import engine
 from app.core.logger import logger
 from app.core.request_context import get_company_code
 
@@ -16,19 +12,30 @@ def current_tenant_company() -> str:
 
 
 def ensure_tenant_columns() -> None:
-    """Idempotent: add customers.tenant_company_code if missing (MSSQL)."""
+    """Legacy shared-DB helper. Enterprise mode uses ensure_trade_schema per company."""
+    from app.core.enterprise_db import enterprise_mode_enabled
+
+    if enterprise_mode_enabled():
+        return
+    from sqlalchemy import text
+    from app.core.database import engine
+
     ddl = """
-    IF COL_LENGTH('dbo.customers', 'tenant_company_code') IS NULL
+    IF OBJECT_ID(N'dbo.trade_customers', N'U') IS NULL
     BEGIN
-        ALTER TABLE dbo.customers ADD tenant_company_code NVARCHAR(64) NULL;
+        RETURN;
+    END
+    IF COL_LENGTH('dbo.trade_customers', 'tenant_company_code') IS NULL
+    BEGIN
+        ALTER TABLE dbo.trade_customers ADD tenant_company_code NVARCHAR(64) NULL;
     END
     IF NOT EXISTS (
         SELECT 1 FROM sys.indexes
-        WHERE name = N'idx_customers_tenant_company'
-          AND object_id = OBJECT_ID(N'dbo.customers')
+        WHERE name = N'idx_trade_customers_tenant_company'
+          AND object_id = OBJECT_ID(N'dbo.trade_customers')
     )
     BEGIN
-        CREATE INDEX idx_customers_tenant_company ON dbo.customers (tenant_company_code);
+        CREATE INDEX idx_trade_customers_tenant_company ON dbo.trade_customers (tenant_company_code);
     END
     """
     try:
@@ -39,7 +46,11 @@ def ensure_tenant_columns() -> None:
 
 
 def apply_tenant_filter_orm(query: Query, column) -> Query:
-    """When session has company, show that tenant's rows + legacy NULL rows."""
+    """In shared-DB era filter by company; enterprise独库 naturally isolates — still stamp/filter safely."""
+    from app.core.enterprise_db import enterprise_mode_enabled
+
+    if enterprise_mode_enabled():
+        return query
     company = current_tenant_company()
     if not company:
         return query
@@ -47,6 +58,10 @@ def apply_tenant_filter_orm(query: Query, column) -> Query:
 
 
 def tenant_sql_clause(alias: str = "c") -> tuple[str, dict]:
+    from app.core.enterprise_db import enterprise_mode_enabled
+
+    if enterprise_mode_enabled():
+        return "1=1", {}
     company = current_tenant_company()
     if not company:
         return "1=1", {}

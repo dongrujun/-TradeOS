@@ -96,7 +96,7 @@ def erp_status(request: Request, db: Session = Depends(get_db)):
     }
 
 
-@router.post("/sync-customers")
+@router.post("/sync-trade_customers")
 def sync_customers(
     request: Request,
     payload: SyncRequest | None = None,

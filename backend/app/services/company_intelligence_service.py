@@ -637,7 +637,7 @@ def list_company_intelligence_by_task(db: Session, task_id: int, limit: int = 20
             r.pain_points,
             r.next_action,
             r.updated_at AS report_updated_at
-        FROM discovered_websites dw
+        FROM trade_discovered_websites dw
         LEFT JOIN company_intelligence_reports r
           ON r.discovered_website_id = dw.id
         WHERE dw.task_id=:task_id
@@ -658,7 +658,7 @@ def list_company_intelligence_by_task(db: Session, task_id: int, limit: int = 20
 
     total = db.execute(text("""
         SELECT COUNT(*) AS c
-        FROM discovered_websites
+        FROM trade_discovered_websites
         WHERE task_id=:task_id
     """), {"task_id": task_id}).mappings().first()["c"]
 
@@ -1031,8 +1031,8 @@ def run_company_intelligence_for_customer_after_enrich(
     """
     正确主链路：
     AI 富化 company_profile
-    -> build_customer_from_company 落 customers
-    -> 基于 customers 中的公司名、官网、域名、联系方式再查广告/SEM
+    -> build_customer_from_company 落 trade_customers
+    -> 基于 trade_customers 中的公司名、官网、域名、联系方式再查广告/SEM
     """
     # 守卫2：广告背调前，强制把 contact/about/product 页面回推为官网首页。
     try:
@@ -1056,8 +1056,8 @@ def run_company_intelligence_for_customer_after_enrich(
             cp.official_site_url,
             cp.domain AS profile_domain,
             cp.company_name AS profile_company_name
-        FROM customers c
-        LEFT JOIN company_profiles cp ON cp.id = c.company_profile_id
+        FROM trade_customers c
+        LEFT JOIN trade_company_profiles cp ON cp.id = c.company_profile_id
         WHERE c.id=:customer_id
         
     """), {"customer_id": customer_id}).mappings().first()
@@ -1273,8 +1273,8 @@ def run_company_intelligence_by_website_after_enrich(
     """
     前端只传 website。
     后端自动按 domain 反查：
-    1. 优先找 customers
-    2. 找不到再找 company_profiles
+    1. 优先找 trade_customers
+    2. 找不到再找 trade_company_profiles
     3. 如果 company_profile 存在，先 build_customer_from_company，再查广告背调
     4. 如果都没有，返回 needs_enrich，不直接查广告，避免跳过 AI 富化链路
     """
@@ -1288,7 +1288,7 @@ def run_company_intelligence_by_website_after_enrich(
 
     like_domain = f"%{domain}%"
 
-    # 1. 优先查已经正式入库的 customers
+    # 1. 优先查已经正式入库的 trade_customers
     customer = db.execute(text("""
         SELECT TOP 1
             c.id,
@@ -1296,8 +1296,8 @@ def run_company_intelligence_by_website_after_enrich(
             c.company_name,
             c.domain,
             c.website
-        FROM customers c
-        LEFT JOIN company_profiles cp ON cp.id = c.company_profile_id
+        FROM trade_customers c
+        LEFT JOIN trade_company_profiles cp ON cp.id = c.company_profile_id
         WHERE
             c.domain = :domain
             OR REPLACE(REPLACE(REPLACE(c.website, 'https://', ''), 'http://', ''), 'www.', '') LIKE :like_domain
@@ -1320,7 +1320,7 @@ def run_company_intelligence_by_website_after_enrich(
         result["input_website"] = raw_website
         return result
 
-    # 2. 再查 AI 富化后的 company_profiles
+    # 2. 再查 AI 富化后的 trade_company_profiles
     profile = db.execute(text("""
         SELECT TOP 1
             id,
@@ -1333,7 +1333,7 @@ def run_company_intelligence_by_website_after_enrich(
             contact_email,
             contact_phone,
             whatsapp
-        FROM company_profiles
+        FROM trade_company_profiles
         WHERE
             domain = :domain
             OR REPLACE(REPLACE(REPLACE(official_site_url, 'https://', ''), 'http://', ''), 'www.', '') LIKE :like_domain
@@ -1346,7 +1346,7 @@ def run_company_intelligence_by_website_after_enrich(
     }).mappings().first()
 
     if profile:
-        # 说明已经 AI 富化，但可能还没有 customers 记录；先正式入客户池，再背调
+        # 说明已经 AI 富化，但可能还没有 trade_customers 记录；先正式入客户池，再背调
         build_result = build_customer_from_company(
             db=db,
             company_profile_id=int(profile["id"]),
@@ -1367,7 +1367,7 @@ def run_company_intelligence_by_website_after_enrich(
         if not customer_id:
             row = db.execute(text("""
                 SELECT TOP 1 id
-                FROM customers
+                FROM trade_customers
                 WHERE company_profile_id=:company_profile_id
                 ORDER BY id DESC
                 

@@ -103,14 +103,14 @@ def get_customers_list(
     total_pages = math.ceil(total / page_size) if total else 0
     offset = (page - 1) * page_size
 
-    customers = (
+    trade_customers = (
         query.order_by(Customer.id.desc())
         .offset(offset)
         .limit(page_size)
         .all()
     )
 
-    items = [_serialize_customer(customer) for customer in customers]
+    items = [_serialize_customer(customer) for customer in trade_customers]
 
     return {
         "items": items,
@@ -123,7 +123,7 @@ def get_customers_list(
 
 
 def build_customers_csv(db: Session):
-    customers = db.query(Customer).order_by(Customer.id.desc()).all()
+    trade_customers = db.query(Customer).order_by(Customer.id.desc()).all()
 
     output = StringIO()
     csv_writer = csv.writer(output)
@@ -143,7 +143,7 @@ def build_customers_csv(db: Session):
         "ai_summary",
     ])
 
-    for customer in customers:
+    for customer in trade_customers:
         csv_writer.writerow([
             customer.id,
             getattr(customer, "company_name", "") or "",

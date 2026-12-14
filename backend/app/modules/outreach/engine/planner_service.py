@@ -8,7 +8,7 @@
 #构建 knowledge context
 #渲染 template
 #生成 subject body
-#写回 outreach_tasks
+#写回 trade_outreach_tasks
 
 # app/modules/outreach/engine/planner_service.py
 # app/modules/outreach/engine/planner_service.py

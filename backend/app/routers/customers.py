@@ -266,10 +266,10 @@ def get_customer_daily_groups(db: Session = Depends(get_db)):
 @router.get("/owner-options")
 def get_customer_owner_options(db: Session = Depends(get_db)):
     try:
-        columns = get_table_columns(db, "customers")
+        columns = get_table_columns(db, "trade_customers")
         if "owner_name" not in columns:
             return {"success": True, "data": {"owners": []}, "message": "负责人字段尚未初始化"}
-        rows = db.execute(text("SELECT DISTINCT owner_name FROM customers WHERE COALESCE(owner_name, '') <> '' ORDER BY owner_name ASC")).fetchall()
+        rows = db.execute(text("SELECT DISTINCT owner_name FROM trade_customers WHERE COALESCE(owner_name, '') <> '' ORDER BY owner_name ASC")).fetchall()
         owners = [str(row[0] or '').strip() for row in rows if str(row[0] or '').strip()]
         return {"success": True, "data": {"owners": owners}, "message": "负责人选项获取成功"}
     except Exception as e:
@@ -283,7 +283,7 @@ def assign_owner_to_customers(payload: CustomerAssignOwnerRequest, db: Session =
         if not customer_ids:
             raise HTTPException(status_code=400, detail="customer_ids 不能为空")
 
-        customer_columns = get_table_columns(db, "customers")
+        customer_columns = get_table_columns(db, "trade_customers")
         if not {"owner_name", "owner_id", "assigned_at", "assigned_by"}.issubset(customer_columns):
             raise HTTPException(status_code=400, detail="请先执行 v5 负责人字段 SQL 补丁")
 
@@ -294,7 +294,7 @@ def assign_owner_to_customers(payload: CustomerAssignOwnerRequest, db: Session =
         db.execute(
             text(
                 """
-                UPDATE customers
+                UPDATE trade_customers
                 SET owner_name = :owner_name,
                     owner_id = :owner_id,
                     assigned_by = :assigned_by,
@@ -306,12 +306,12 @@ def assign_owner_to_customers(payload: CustomerAssignOwnerRequest, db: Session =
             {"owner_name": owner_name, "owner_id": owner_id, "assigned_by": assigned_by, "customer_ids": customer_ids},
         )
 
-        task_columns = get_table_columns(db, "outreach_tasks")
+        task_columns = get_table_columns(db, "trade_outreach_tasks")
         if payload.sync_tasks and {"assigned_to_name", "assigned_to_user_id", "updated_by"}.issubset(task_columns):
             db.execute(
                 text(
                     """
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET assigned_to_name = :owner_name,
                         assigned_to_user_id = :owner_id,
                         updated_by = :assigned_by,

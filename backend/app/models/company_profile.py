@@ -4,7 +4,7 @@ from app.core.database import Base
 
 
 class CompanyProfile(Base):
-    __tablename__ = "company_profiles"
+    __tablename__ = "trade_company_profiles"
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     company_name = Column(String(255), nullable=True)

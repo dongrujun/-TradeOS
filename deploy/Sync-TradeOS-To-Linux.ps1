@@ -13,6 +13,7 @@ param(
     [string]$AiUpstream = 'http://a.hx268.com:8010',
     [string]$DbHost = '10.66.66.2',
     [int]$DbPort = 6388,
+    [string]$PlatformMainDatabase = $env:ConnectionStrings__MainDatabase,
     [switch]$SkipPip
 )
 
@@ -93,6 +94,9 @@ TRADEOS_PUBLIC_BASE_PATH=/tradeos
 TRADEOS_AI_UPSTREAM=$AiUpstream
 TRADEOS_AI_UPSTREAM_TIMEOUT=120
 TRADEOS_ERP_TICKET_SECRET=tradeos-dev-ticket-key-change-me
+TRADEOS_ENTERPRISE_DB=1
+TRADEOS_TABLE_PREFIX=trade_
+ConnectionStrings__MainDatabase=$PlatformMainDatabase
 ERP_API_BASE=$erpApi
 ERP_ORIGIN=$erpOrigin
 ERP_TIMEOUT=30

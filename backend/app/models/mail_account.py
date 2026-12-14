@@ -5,7 +5,7 @@ from app.core.database import Base
 
 
 class MailAccount(Base):
-    __tablename__ = "mail_accounts"
+    __tablename__ = "trade_mail_accounts"
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
 

@@ -543,7 +543,7 @@ def _run_discovery_task(task_id: int, parsed: dict[str, Any]) -> None:
         total_found = max(
             int(getattr(task, "total_found", 0) or 0),
             int((result or {}).get("total_found", 0) or 0),
-            int((result or {}).get("discovered_websites", 0) or 0),
+            int((result or {}).get("trade_discovered_websites", 0) or 0),
         )
         total_parsed = max(
             int(getattr(task, "total_parsed", 0) or 0),

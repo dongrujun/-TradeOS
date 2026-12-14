@@ -5,7 +5,7 @@ from app.core.database import Base
 
 
 class DiscoveryTask(Base):
-    __tablename__ = "discovery_tasks"
+    __tablename__ = "trade_discovery_tasks"
 
     id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
 

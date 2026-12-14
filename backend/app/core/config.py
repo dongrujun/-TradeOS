@@ -67,6 +67,91 @@ class Settings:
     # 公网挂载前缀，如 /tradeos（nginx 同域反代时）
     TRADEOS_PUBLIC_BASE_PATH: str = os.getenv("TRADEOS_PUBLIC_BASE_PATH", "").strip()
 
+    # ---- 企业独库：平台主库（只查 Svs_MoreDataSource）----
+    # 优先完整 URL；否则用 PLATFORM_DB_*；再否则读 ConnectionStrings__MainDatabase（与 ERP 同环境变量）。
+    PLATFORM_DATABASE_URL: str = (
+        os.getenv("TRADEOS_PLATFORM_DATABASE_URL", "").strip()
+        or os.getenv("ConnectionStrings__MainDatabase", "").strip()
+    )
+    PLATFORM_DB_HOST: str = os.getenv("TRADEOS_PLATFORM_DB_HOST", "").strip()
+    PLATFORM_DB_PORT: int = int(os.getenv("TRADEOS_PLATFORM_DB_PORT", "1433") or "1433")
+    PLATFORM_DB_USER: str = os.getenv("TRADEOS_PLATFORM_DB_USER", "").strip()
+    PLATFORM_DB_PASSWORD: str = os.getenv("TRADEOS_PLATFORM_DB_PASSWORD", "")
+    PLATFORM_DB_NAME: str = os.getenv("TRADEOS_PLATFORM_DB_NAME", "").strip()
+    PLATFORM_DB_TRUSTED: bool = os.getenv("TRADEOS_PLATFORM_DB_TRUSTED", "false").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+    # trade_ 表前缀（企业库内）
+    TRADEOS_TABLE_PREFIX: str = os.getenv("TRADEOS_TABLE_PREFIX", "trade_").strip() or "trade_"
+
+    def platform_mssql_configured(self) -> bool:
+        if self.PLATFORM_DATABASE_URL:
+            return True
+        return bool(self.PLATFORM_DB_HOST and self.PLATFORM_DB_NAME)
+
+    def build_platform_mssql_url(self) -> str:
+        if self.PLATFORM_DATABASE_URL:
+            # ADO.NET 风格 → 交给 pyodbc 包装
+            raw = self.PLATFORM_DATABASE_URL
+            if raw.lower().startswith("mssql+") or "odbc_connect=" in raw.lower():
+                return raw
+            if "Driver=" in raw or "DRIVER=" in raw or "Server=" in raw or "Data Source=" in raw:
+                return self._ado_net_to_sqlalchemy(raw)
+            return raw
+        if not self.platform_mssql_configured():
+            return ""
+        server = (
+            f"{self.PLATFORM_DB_HOST},{self.PLATFORM_DB_PORT}"
+            if self.PLATFORM_DB_PORT and int(self.PLATFORM_DB_PORT) != 1433
+            else self.PLATFORM_DB_HOST
+        )
+        parts = [
+            f"DRIVER={{{self.ODBC_DRIVER}}}",
+            f"SERVER={server}",
+            f"DATABASE={self.PLATFORM_DB_NAME}",
+        ]
+        if self.PLATFORM_DB_TRUSTED:
+            parts.append("Trusted_Connection=yes")
+        else:
+            parts.append(f"UID={self.PLATFORM_DB_USER}")
+            parts.append(f"PWD={self.PLATFORM_DB_PASSWORD}")
+        parts.append("TrustServerCertificate=yes")
+        parts.append("MARS_Connection=yes")
+        return "mssql+pyodbc:///?odbc_connect=" + quote_plus(";".join(parts))
+
+    @staticmethod
+    def _ado_net_to_sqlalchemy(ado: str) -> str:
+        """Convert ERP ConnectionStrings:MainDatabase style to mssql+pyodbc URL."""
+        # Server=host,port;Database=x;User Id=u;Password=p;TrustServerCertificate=True
+        kv: dict[str, str] = {}
+        for part in ado.split(";"):
+            part = part.strip()
+            if not part or "=" not in part:
+                continue
+            k, v = part.split("=", 1)
+            kv[k.strip().lower()] = v.strip()
+        server = kv.get("server") or kv.get("data source") or ""
+        database = kv.get("database") or kv.get("initial catalog") or ""
+        user = kv.get("user id") or kv.get("uid") or ""
+        password = kv.get("password") or kv.get("pwd") or ""
+        driver = os.getenv("ODBC_DRIVER", "ODBC Driver 17 for SQL Server").strip()
+        parts = [
+            f"DRIVER={{{driver}}}",
+            f"SERVER={server}",
+            f"DATABASE={database}",
+        ]
+        if user:
+            parts.append(f"UID={user}")
+            parts.append(f"PWD={password}")
+        else:
+            parts.append("Trusted_Connection=yes")
+        parts.append("TrustServerCertificate=yes")
+        parts.append("MARS_Connection=yes")
+        return "mssql+pyodbc:///?odbc_connect=" + quote_plus(";".join(parts))
+
     @property
     def DATABASE_URL(self) -> str:
         override = os.getenv("DATABASE_URL", "").strip()

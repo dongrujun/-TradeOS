@@ -187,7 +187,7 @@ class GoogleOAuthService:
         select_sql = text(
             """
             SELECT TOP 1 id
-            FROM mail_accounts
+            FROM trade_mail_accounts
             WHERE email = :email
             
             """
@@ -198,7 +198,7 @@ class GoogleOAuthService:
         if row:
             update_sql = text(
                 """
-                UPDATE mail_accounts
+                UPDATE trade_mail_accounts
                 SET
                     account_name = :account_name,
                     status = 'active',
@@ -233,7 +233,7 @@ class GoogleOAuthService:
 
         insert_sql = text(
             """
-            INSERT INTO mail_accounts (
+            INSERT INTO trade_mail_accounts (
                 account_name,
                 email,
                 status,

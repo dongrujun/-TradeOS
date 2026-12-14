@@ -46,7 +46,7 @@ def get_customer_trade_bol_summary(customer_id: int):
               company_name_confidence,
               domain,
               website
-            FROM customers
+            FROM trade_customers
             WHERE id=:customer_id
             
         """), {"customer_id": customer_id}).mappings().first()
@@ -187,7 +187,7 @@ def run_customer_trade_bol(
         db.close()
 
 
-@router.get("/ready-customers")
+@router.get("/ready-trade_customers")
 def list_trade_bol_ready_customers(
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
@@ -207,7 +207,7 @@ def list_trade_bol_ready_customers(
               s.shipment_count,
               s.last_shipment_date,
               s.updated_at AS trade_updated_at
-            FROM customers c
+            FROM trade_customers c
             LEFT JOIN customer_trade_summary s
               ON s.customer_id = c.id
              AND s.provider='apify_importyeti'

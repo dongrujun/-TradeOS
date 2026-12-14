@@ -261,7 +261,7 @@ def ingest_selected_websites(db: Session, task_id: int) -> dict:
 
                 step_result["customer"] = build_customer_from_company(db=db, company_profile_id=company.id)
 
-                # 公司深度背调：只在 AI 富化并成功进入 customers 后执行
+                # 公司深度背调：只在 AI 富化并成功进入 trade_customers 后执行
                 try:
                     if os.getenv("COMPANY_INTELLIGENCE_AFTER_CUSTOMER", "0").strip() == "1":
                         customer_id = None
@@ -280,7 +280,7 @@ def ingest_selected_websites(db: Session, task_id: int) -> dict:
                             row = db.execute(
                                 text("""
                                     SELECT TOP 1 id
-                                    FROM customers
+                                    FROM trade_customers
                                     WHERE company_profile_id=:company_profile_id
                                     ORDER BY id DESC
                                     
