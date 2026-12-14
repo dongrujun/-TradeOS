@@ -109,7 +109,7 @@
     if (portalHint) {
       portalHint.textContent =
         provider.portal_hint ||
-        "打开官网申请账号；开通后把 API Key 配到服务器环境变量 IMPORTYETI_API_KEY";
+        "打开官网申请账号；开通后到 ERP「找客户平台配置」填写 ImportYeti API Key";
     }
     var hint = document.getElementById("customsBillingHint");
     if (hint) {

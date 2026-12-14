@@ -32,6 +32,10 @@ def _empty(*, source: str = "erp") -> dict[str, Any]:
             "apiToken": None,
             "zone": None,
         },
+        "importyeti": {
+            "configured": False,
+            "apiKey": None,
+        },
         "modelConfigurationId": None,
         "source": source,
     }
@@ -76,10 +80,12 @@ def _fetch_from_erp() -> dict[str, Any] | None:
             return None
         dfs = data.get("dataforseo") or {}
         bd = data.get("brightdata") or {}
+        iy = data.get("importyeti") or {}
         login = str(dfs.get("login") or "").strip() or None
         password = str(dfs.get("password") or "").strip() or None
         token = str(bd.get("apiToken") or "").strip() or None
         zone = str(bd.get("zone") or "").strip() or None
+        iy_key = str(iy.get("apiKey") or "").strip() or None
         return {
             "dataforseo": {
                 "configured": bool(dfs.get("configured") and login and password),
@@ -90,6 +96,10 @@ def _fetch_from_erp() -> dict[str, Any] | None:
                 "configured": bool(bd.get("configured") and token and zone),
                 "apiToken": token,
                 "zone": zone,
+            },
+            "importyeti": {
+                "configured": bool(iy.get("configured") and iy_key),
+                "apiKey": iy_key,
             },
             "modelConfigurationId": data.get("modelConfigurationId"),
             "source": "erp",
@@ -125,6 +135,7 @@ def platform_key_status() -> dict[str, bool]:
     return {
         "dataforseo_configured": bool((creds.get("dataforseo") or {}).get("configured")),
         "brightdata_configured": bool((creds.get("brightdata") or {}).get("configured")),
+        "importyeti_configured": bool((creds.get("importyeti") or {}).get("configured")),
     }
 
 

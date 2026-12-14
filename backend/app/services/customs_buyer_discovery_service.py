@@ -48,8 +48,22 @@ MARKET_CATALOG: dict[str, dict[str, Any]] = {
 ALLOWED_MARKETS = tuple(MARKET_CATALOG.keys())
 
 
+def _api_key() -> str:
+    """Prefer ERP 找客户平台配置；本地 .env 仅作兜底。"""
+    env_key = (os.getenv("IMPORTYETI_API_KEY") or "").strip()
+    if env_key:
+        return env_key
+    try:
+        from app.services.platform_serp_credentials import get_platform_serp_credentials
+
+        iy = (get_platform_serp_credentials() or {}).get("importyeti") or {}
+        return str(iy.get("apiKey") or "").strip()
+    except Exception:
+        return ""
+
+
 def importyeti_configured() -> bool:
-    return bool((os.getenv("IMPORTYETI_API_KEY") or "").strip())
+    return bool(_api_key())
 
 
 def importyeti_portal() -> dict[str, Any]:
@@ -68,7 +82,7 @@ def importyeti_portal() -> dict[str, Any]:
         "portal_hint": (
             "登录后：My Account → Settings → API Credits Settings 可查看 Key 与剩余积分"
             if configured
-            else "打开官网申请账号；开通后把 API Key 配到服务器环境变量 IMPORTYETI_API_KEY"
+            else "打开官网申请账号；开通后到 ERP「找客户平台配置」填写 ImportYeti API Key"
         ),
     }
 
@@ -127,10 +141,6 @@ def normalize_customs_markets(value: Any) -> list[str]:
 
 def markets_to_storage(markets: list[str]) -> str:
     return ",".join(normalize_customs_markets(markets))
-
-
-def _api_key() -> str:
-    return (os.getenv("IMPORTYETI_API_KEY") or "").strip()
 
 
 def _clean(value: Any) -> str:
