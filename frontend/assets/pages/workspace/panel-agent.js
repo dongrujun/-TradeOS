@@ -56,7 +56,7 @@
     var box = document.getElementById("agentLogs");
     if (!box) return;
     if (!state.logs.length && state.task.status === "idle") {
-      box.innerHTML = '<div class="terminal-empty"><div class="terminal-empty__zzz">zZz</div><p>等待主人下发指令...</p></div>';
+      box.innerHTML = '<div class="ws-terminal__empty">等待指令…</div>';
       return;
     }
     box.innerHTML = state.logs

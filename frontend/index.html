@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HX TradeOS · 海外客户增长工作台</title>
 
-  <!-- 入口/登录已拆为原生页；兼容旧书签 stage=entry|login -->
   <script>
   (function () {
     var params = new URLSearchParams(location.search);
@@ -41,10 +40,10 @@
 
   <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./assets/css/base.css" />
-  <link rel="stylesheet" href="./assets/css/workspace.css?v=trade-bol-match-adintel-1779187507" />
+  <link rel="stylesheet" href="./assets/css/workspace.css?v=20261214-vanilla2" />
   <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-perf1" />
   <link rel="stylesheet" href="./assets/tradeos/tradeos-workspace.css?v=20261214-perf1" />
-  <link rel="stylesheet" href="./assets/pages/workspace/workspace-vanilla.css?v=20261214-vanilla" />
+  <link rel="stylesheet" href="./assets/pages/workspace/workspace-vanilla.css?v=20261214-vanilla2" />
 </head>
 <body class="tradeos-ui tradeos-shell-visible" data-tradeos-page="discover" data-tradeos-shell="always">
   <div id="app" class="app-shell">
@@ -64,33 +63,41 @@
           <button type="button" class="workspace-tab" data-ws-tab="dashboard">客户资产</button>
           <button type="button" class="workspace-tab" data-ws-tab="crm">CRM 客户池</button>
           <button type="button" class="workspace-tab" data-ws-tab="brain">企业大脑</button>
-          <a class="workspace-tab" href="./erp-customers.html">ERP 客户</a>
-          <a class="workspace-tab" href="./dashboard.html">数据看板</a>
-          <a class="workspace-tab" href="./task-center.html">开发任务</a>
-          <button type="button" class="workspace-tab" id="wsLogout">退出</button>
+          <button type="button" class="workspace-tab" id="btnErp">ERP 客户</button>
+          <button type="button" class="workspace-tab" id="btnAnalytics">数据看板</button>
+          <button type="button" class="workspace-tab" id="btnTaskCenter">开发任务</button>
+          <button type="button" class="workspace-tab" id="btnLogout">退出</button>
         </div>
       </header>
-
-      <div class="ws-userbar">当前用户：<strong id="wsUserName">-</strong></div>
 
       <!-- 客户发现 -->
       <section class="ws-panel" data-ws-panel="agent">
         <div class="ws-agent">
           <div class="ws-agent__chat">
-            <h3 class="ws-panel__title">HX TradeOS · 客户研究助手</h3>
-            <div id="wsChatList" class="ws-chat"></div>
+            <div class="ws-panel__head">
+              <h3 class="ws-panel__title">HX TradeOS · 客户研究助手</h3>
+              <button type="button" class="ws-btn" id="agentRefresh">刷新概况</button>
+            </div>
+            <div id="agentMessages" class="ws-chat"></div>
             <div class="ws-agent__composer">
-              <textarea id="wsChatInput" rows="3" placeholder="例如：找印度尼西亚30家制药厂和包装设备经销商，需要独立官网"></textarea>
-              <button type="button" class="ws-btn ws-btn--primary" id="wsSendBtn">发送指令</button>
+              <textarea id="agentInput" rows="3" placeholder="例如：找印度尼西亚30家制药厂和包装设备经销商，需要独立官网"></textarea>
+              <button type="button" class="ws-btn ws-btn--primary" id="agentSend">发送指令</button>
             </div>
           </div>
           <div class="ws-agent__terminal">
-            <div class="ws-agent__meta">
-              <span>状态 <strong id="wsTaskStatus">idle</strong></span>
-              <span>步骤 <strong id="wsTaskPhase">-</strong></span>
-              <span>进度 <strong id="wsTaskProgress">0%</strong></span>
+            <div class="ws-kpi-row">
+              <div class="ws-kpi"><span>总任务</span><strong id="sumTotal">0</strong></div>
+              <div class="ws-kpi"><span>排队</span><strong id="sumQueued">0</strong></div>
+              <div class="ws-kpi"><span>执行中</span><strong id="sumRunning">0</strong></div>
+              <div class="ws-kpi"><span>成功</span><strong id="sumSuccess">0</strong></div>
+              <div class="ws-kpi"><span>失败</span><strong id="sumFailed">0</strong></div>
             </div>
-            <div id="wsTaskLogs" class="ws-terminal"></div>
+            <div class="ws-agent__meta">
+              <span>状态 <strong id="agentTaskStatus">idle</strong></span>
+              <span>步骤 <strong id="agentTaskPhase">-</strong></span>
+            </div>
+            <div class="ws-agent__msg" id="agentTaskMsg"></div>
+            <div id="agentLogs" class="ws-terminal"></div>
           </div>
         </div>
       </section>
@@ -98,18 +105,19 @@
       <!-- 客户资产 -->
       <section class="ws-panel" data-ws-panel="dashboard" hidden>
         <div class="ws-panel__head">
-          <h3 class="ws-panel__title">客户资产</h3>
-          <div>
-            <span id="wsCustomersHint" class="ws-hint"></span>
-            <button type="button" class="ws-btn" id="wsRefreshCustomers">刷新</button>
+          <h3 class="ws-panel__title">客户资产 <small id="custTotal">0</small></h3>
+          <div class="ws-toolbar">
+            <input id="custSearch" class="ws-input" type="search" placeholder="搜索公司 / 国家 / 邮箱" />
+            <button type="button" class="ws-btn" id="custSearchBtn">查询</button>
           </div>
         </div>
+        <div id="custEmpty" class="ws-empty" hidden>当前没有客户资产</div>
         <div class="ws-table-wrap">
           <table class="ws-table">
             <thead>
-              <tr><th>公司</th><th>国家</th><th>行业</th><th>邮箱</th><th>电话</th><th>官网</th></tr>
+              <tr><th>公司</th><th>国家</th><th>行业</th><th>邮箱</th><th>电话</th><th>负责人</th><th>官网</th></tr>
             </thead>
-            <tbody id="wsCustomersBody"></tbody>
+            <tbody id="custTableBody"></tbody>
           </table>
         </div>
       </section>
@@ -117,18 +125,19 @@
       <!-- CRM -->
       <section class="ws-panel" data-ws-panel="crm" hidden>
         <div class="ws-panel__head">
-          <h3 class="ws-panel__title">CRM 客户池</h3>
-          <div>
-            <span id="wsCrmHint" class="ws-hint"></span>
-            <button type="button" class="ws-btn" id="wsRefreshCrm">刷新</button>
+          <h3 class="ws-panel__title">CRM 客户池 <small id="crmTotal">0</small></h3>
+          <div class="ws-toolbar">
+            <input id="crmSearch" class="ws-input" type="search" placeholder="搜索公司 / 联系人 / 邮箱" />
+            <button type="button" class="ws-btn" id="crmSearchBtn">查询</button>
           </div>
         </div>
+        <div id="crmEmpty" class="ws-empty" hidden>暂无 CRM 客户</div>
         <div class="ws-table-wrap">
           <table class="ws-table">
             <thead>
-              <tr><th>公司</th><th>国家</th><th>行业</th><th>邮箱</th><th>电话</th><th>官网</th></tr>
+              <tr><th>公司</th><th>国家</th><th>联系人</th><th>邮箱</th><th>电话</th><th>负责人</th><th>阶段</th></tr>
             </thead>
-            <tbody id="wsCrmBody"></tbody>
+            <tbody id="crmTableBody"></tbody>
           </table>
         </div>
       </section>
@@ -137,25 +146,33 @@
       <section class="ws-panel" data-ws-panel="brain" hidden>
         <div class="ws-panel__head">
           <h3 class="ws-panel__title">企业大脑</h3>
-          <div>
-            <span id="wsBrainHint" class="ws-hint"></span>
-            <button type="button" class="ws-btn ws-btn--primary" id="wsSaveBrain">保存</button>
+          <div class="ws-toolbar">
+            <button type="button" class="ws-btn" id="brainReload">重新读取</button>
+            <button type="button" class="ws-btn ws-btn--primary" id="brainSave">保存</button>
           </div>
         </div>
+        <div id="brainNotice" class="brain-notice" hidden></div>
         <div class="ws-brain-form">
           <label>公司名称<input id="brainCompanyName" type="text" /></label>
           <label>品牌名称<input id="brainBrandName" type="text" /></label>
           <label>企业网站<input id="brainWebsite" type="text" /></label>
-          <label class="is-full">企业简介<textarea id="brainIntro" rows="6"></textarea></label>
+          <label>所在国家/地区<input id="brainCountry" type="text" /></label>
+          <label class="is-full">企业简介<textarea id="brainIntro" rows="5"></textarea></label>
+          <label class="is-full">已有出口市场（逗号分隔）<input id="brainMarkets" type="text" /></label>
+          <label class="is-full">产品清单（每行一个）<textarea id="brainProducts" rows="6"></textarea></label>
         </div>
       </section>
     </section>
   </div>
 
-  <script src="./assets/common/js/hx-dom.js?v=20261214-vanilla"></script>
-  <script src="./assets/common/js/hx-session.js?v=20261214-vanilla"></script>
+  <script src="./assets/common/js/hx-dom.js?v=20261214-vanilla2"></script>
+  <script src="./assets/common/js/hx-session.js?v=20261214-vanilla2"></script>
   <script src="./assets/common/js/auth-fetch.js?v=20260514-user-identity-fix"></script>
-  <script src="./assets/pages/workspace/workspace-vanilla.js?v=20261214-vanilla"></script>
+  <script src="./assets/pages/workspace/workspace-app.js?v=20261214-vanilla2"></script>
+  <script src="./assets/pages/workspace/panel-agent.js?v=20261214-vanilla2"></script>
+  <script src="./assets/pages/workspace/panel-customers.js?v=20261214-vanilla2"></script>
+  <script src="./assets/pages/workspace/panel-crm.js?v=20261214-vanilla2"></script>
+  <script src="./assets/pages/workspace/panel-brain.js?v=20261214-vanilla2"></script>
   <script src="./assets/tradeos/tradeos-shell.js?v=20261214-perf1"></script>
 </body>
 </html>
