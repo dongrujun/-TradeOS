@@ -36,6 +36,14 @@ def _empty(*, source: str = "erp") -> dict[str, Any]:
             "configured": False,
             "apiKey": None,
         },
+        "volza": {
+            "configured": False,
+            "apiKey": None,
+        },
+        "wondev": {
+            "configured": False,
+            "apiKey": None,
+        },
         "modelConfigurationId": None,
         "source": source,
     }
@@ -81,11 +89,15 @@ def _fetch_from_erp() -> dict[str, Any] | None:
         dfs = data.get("dataforseo") or {}
         bd = data.get("brightdata") or {}
         iy = data.get("importyeti") or {}
+        volza = data.get("volza") or {}
+        won = data.get("wondev") or {}
         login = str(dfs.get("login") or "").strip() or None
         password = str(dfs.get("password") or "").strip() or None
         token = str(bd.get("apiToken") or "").strip() or None
         zone = str(bd.get("zone") or "").strip() or None
         iy_key = str(iy.get("apiKey") or "").strip() or None
+        volza_key = str(volza.get("apiKey") or "").strip() or None
+        won_key = str(won.get("apiKey") or "").strip() or None
         return {
             "dataforseo": {
                 "configured": bool(dfs.get("configured") and login and password),
@@ -100,6 +112,14 @@ def _fetch_from_erp() -> dict[str, Any] | None:
             "importyeti": {
                 "configured": bool(iy.get("configured") and iy_key),
                 "apiKey": iy_key,
+            },
+            "volza": {
+                "configured": bool(volza.get("configured") and volza_key),
+                "apiKey": volza_key,
+            },
+            "wondev": {
+                "configured": bool(won.get("configured") and won_key),
+                "apiKey": won_key,
             },
             "modelConfigurationId": data.get("modelConfigurationId"),
             "source": "erp",
@@ -136,6 +156,8 @@ def platform_key_status() -> dict[str, bool]:
         "dataforseo_configured": bool((creds.get("dataforseo") or {}).get("configured")),
         "brightdata_configured": bool((creds.get("brightdata") or {}).get("configured")),
         "importyeti_configured": bool((creds.get("importyeti") or {}).get("configured")),
+        "volza_configured": bool((creds.get("volza") or {}).get("configured")),
+        "wondev_configured": bool((creds.get("wondev") or {}).get("configured")),
     }
 
 

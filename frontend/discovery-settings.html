@@ -7,7 +7,7 @@
   <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./assets/css/base.css" />
   <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-embed6" />
-  <link rel="stylesheet" href="./assets/pages/discovery-settings/discovery-settings.css?v=20261214-ds8" />
+  <link rel="stylesheet" href="./assets/pages/discovery-settings/discovery-settings.css?v=20261215-ds10" />
   <script src="./assets/common/js/tradeos-public-base.js?v=20261214-linux1"></script>
   <script src="./assets/common/js/hx-session.js?v=20261214-vanilla"></script>
   <script src="./assets/pages/workspace/erp-embed-boot.js?v=20261214-embed6"></script>
@@ -55,22 +55,13 @@
         <div class="ds-customs">
           <div class="ds-customs__head">
             <div class="ds-customs__title">海关市场（按租户自选，未配 Key 不可用）</div>
-            <a id="customsPortalLink" class="ds-customs__link" href="https://www.importyeti.com/yeti-api" target="_blank" rel="noopener noreferrer">申请 ImportYeti API</a>
           </div>
-          <label class="ds-check">
-            <input type="checkbox" name="customs_us" id="customs_us" data-market="us" />
-            <span>美国进口商</span>
-            <em id="customsKeyUs" class="ds-key">Key：—</em>
-          </label>
-          <label class="ds-check">
-            <input type="checkbox" name="customs_mx" id="customs_mx" data-market="mx" />
-            <span>墨西哥进口商</span>
-            <em id="customsKeyMx" class="ds-key">Key：—</em>
-          </label>
-          <p id="customsPortalHint" class="ds-hint">打开官网申请账号；开通后把 API Key 配到服务器环境变量 IMPORTYETI_API_KEY</p>
-          <p id="customsBillingHint" class="ds-hint">海关按 ImportYeti 积分计费，与 SERP 搜索页分开。其它国家以后可按同样方式加市场。</p>
+          <div id="customsProviderLinks" class="ds-customs__links"></div>
+          <div id="customsMarketList" class="ds-customs__markets"></div>
+          <p id="customsPortalHint" class="ds-hint">到 ERP「找客户平台配置」申请并填写各海关供应商 API Key。</p>
+          <p id="customsBillingHint" class="ds-hint">海关按各供应商积分计费，与 SERP 搜索页分开。</p>
         </div>
-        <p class="ds-hint">默认只找独立官网买家。聊天写「电商」或「海关/墨西哥海关」可临时开启对应范围。</p>
+        <p class="ds-hint">默认只找独立官网买家。聊天写「电商」或「海关/墨西哥海关/多国海关」可临时开启对应范围。</p>
       </fieldset>
 
       <fieldset>
@@ -129,6 +120,6 @@
     </form>
   </div>
   <script src="./assets/common/js/auth-fetch.js?v=20261214-vanilla"></script>
-  <script src="./assets/pages/discovery-settings/discovery-settings.js?v=20261214-ds8"></script>
+  <script src="./assets/pages/discovery-settings/discovery-settings.js?v=20261215-ds10"></script>
 </body>
 </html>

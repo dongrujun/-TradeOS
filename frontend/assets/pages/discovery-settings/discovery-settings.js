@@ -93,55 +93,97 @@
   function fillCustomsMarkets(data) {
     var selected = data.customs_markets || [];
     if ((!selected || !selected.length) && data.include_customs) selected = ["us"];
-    var cat = catalogById(data.customs_markets_catalog);
-    var provider = data.customs_provider || {};
-    var portal = document.getElementById("customsPortalLink");
-    if (portal) {
-      portal.href =
-        provider.portal_url ||
-        (provider.configured ? provider.account_url : provider.apply_url) ||
-        "https://www.importyeti.com/yeti-api";
-      portal.textContent =
-        provider.portal_label ||
-        (provider.configured ? "查看 ImportYeti 积分与 Key" : "申请 ImportYeti API");
+    var catalog = data.customs_markets_catalog || [];
+    var providers = data.customs_providers || [];
+    if (!providers.length && data.customs_provider) providers = [data.customs_provider];
+
+    var links = document.getElementById("customsProviderLinks");
+    if (links) {
+      links.innerHTML = "";
+      providers.forEach(function (p) {
+        if (!p) return;
+        var wrap = document.createElement("div");
+        wrap.className = "ds-customs__prov";
+        var a = document.createElement("a");
+        a.className = "ds-customs__link";
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.href = p.portal_url || p.apply_url || "#";
+        a.textContent = p.portal_label || p.label || p.id;
+        wrap.appendChild(a);
+        var countries = p.countries || [];
+        if (countries.length) {
+          var details = document.createElement("details");
+          details.className = "ds-coverage";
+          var summary = document.createElement("summary");
+          summary.textContent =
+            "覆盖国家（" + (p.countries_count || countries.length) + "）· 点击展开";
+          details.appendChild(summary);
+          if (p.countries_note) {
+            var note = document.createElement("p");
+            note.className = "ds-hint";
+            note.textContent = p.countries_note;
+            details.appendChild(note);
+          }
+          var chips = document.createElement("div");
+          chips.className = "ds-coverage__chips";
+          countries.forEach(function (name) {
+            var chip = document.createElement("span");
+            chip.className = "ds-coverage__chip";
+            chip.textContent = name;
+            chips.appendChild(chip);
+          });
+          details.appendChild(chips);
+          wrap.appendChild(details);
+        }
+        links.appendChild(wrap);
+      });
     }
+
     var portalHint = document.getElementById("customsPortalHint");
     if (portalHint) {
       portalHint.textContent =
-        provider.portal_hint ||
-        "打开官网申请账号；开通后到 ERP「找客户平台配置」填写 ImportYeti API Key";
+        "到 ERP「找客户平台配置」申请并填写 ImportYeti / Volza / Won.dev 的 API Key。未配 Key 的市场不可选；已配但查询待接通的会灰显提示。";
     }
     var hint = document.getElementById("customsBillingHint");
     if (hint) {
-      hint.textContent =
-        provider.billing_hint ||
-        "海关按 ImportYeti 积分计费，与 SERP 搜索页分开。其它国家以后可按同样方式加市场。";
+      hint.textContent = "海关按各供应商积分计费，与 SERP 搜索页分开。";
     }
-    [
-      { id: "us", el: "customs_us", keyEl: "customsKeyUs" },
-      { id: "mx", el: "customs_mx", keyEl: "customsKeyMx" },
-    ].forEach(function (row) {
-      var input = document.getElementById(row.el);
-      var keyBadge = document.getElementById(row.keyEl);
-      var meta = cat[row.id] || {};
-      var ok = !!meta.configured || !!provider.configured;
-      if (input) {
-        input.disabled = !ok;
-        input.checked = ok && selected.indexOf(row.id) >= 0;
-        if (input.parentElement) input.parentElement.classList.toggle("is-disabled", !ok);
-      }
-      if (keyBadge) {
-        keyBadge.textContent = ok ? "Key：已配置" : "Key：未配置";
-        keyBadge.classList.toggle("is-ok", ok);
-        keyBadge.classList.toggle("is-bad", !ok);
-      }
+
+    var list = document.getElementById("customsMarketList");
+    if (!list) return;
+    list.innerHTML = "";
+    catalog.forEach(function (meta) {
+      if (!meta || !meta.id) return;
+      var ok = !!meta.configured;
+      var ready = !!meta.query_ready;
+      var canSelect = ok && ready;
+      var label = document.createElement("label");
+      label.className = "ds-check" + (canSelect ? "" : " is-disabled");
+      var input = document.createElement("input");
+      input.type = "checkbox";
+      input.setAttribute("data-market", meta.id);
+      input.disabled = !canSelect;
+      input.checked = canSelect && selected.indexOf(meta.id) >= 0;
+      var span = document.createElement("span");
+      span.textContent =
+        (meta.label || meta.id) +
+        (meta.provider_label ? " · " + meta.provider_label : "");
+      var em = document.createElement("em");
+      em.className = "ds-key " + (ok ? "is-ok" : "is-bad");
+      em.textContent = meta.status_hint || (ok ? (ready ? "可用" : "查询待接通") : "未配 Key");
+      label.appendChild(input);
+      label.appendChild(span);
+      label.appendChild(em);
+      list.appendChild(label);
     });
   }
 
   function readCustomsMarkets() {
     var out = [];
-    ["customs_us", "customs_mx"].forEach(function (id) {
-      var el = document.getElementById(id);
+    var list = document.getElementById("customsMarketList");
+    if (!list) return out;
+    Array.prototype.forEach.call(list.querySelectorAll("input[data-market]"), function (el) {
       if (el && !el.disabled && el.checked) {
         var m = el.getAttribute("data-market");
         if (m) out.push(m);

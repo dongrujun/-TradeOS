@@ -165,15 +165,18 @@ def get_discovery_settings(db: Session) -> dict[str, Any]:
     from app.services.customs_buyer_discovery_service import (
         importyeti_portal,
         list_customs_markets,
+        list_customs_providers,
     )
 
     snap = read_ai_wallet_snapshot(db) or {}
     markets_catalog = list_customs_markets()
+    providers = list_customs_providers()
 
     return {
         **cfg,
         "platform_keys": keys,
         "customs_provider": importyeti_portal(),
+        "customs_providers": providers,
         "customs_markets_catalog": markets_catalog,
         "serp_per_call_yuan": snap.get("per_call_yuan"),
         "wallet": {
@@ -265,7 +268,7 @@ def update_discovery_settings(
     from app.services.customs_buyer_discovery_service import (
         markets_to_storage,
         normalize_customs_markets,
-        provider_configured,
+        market_query_ready,
     )
 
     if "customs_markets" in payload:
@@ -281,7 +284,7 @@ def update_discovery_settings(
             customs_markets = ["us"]
 
     # Drop markets without provider key (tenant cannot enable what platform didn't configure).
-    customs_markets = [m for m in customs_markets if provider_configured(m)]
+    customs_markets = [m for m in customs_markets if market_query_ready(m)]
     include_customs = bool(customs_markets)
     customs_markets_s = markets_to_storage(customs_markets) or None
 
