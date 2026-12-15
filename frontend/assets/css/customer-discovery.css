@@ -1331,8 +1331,8 @@ textarea {
     justify-content: center;
   }
 
-  section[v-if="activeTab === 'agent'"],
-  .agent-layout {
+  .agent-layout,
+  .ws-agent {
     flex-direction: column;
   }
 

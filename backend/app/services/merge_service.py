@@ -165,10 +165,10 @@ def _extract_company_name_from_summary(summary: str | None) -> str:
     return ""
 
 
-def _pick_best_company_name(parsed_pages: list[ParsedPage], domain: str = "") -> tuple[str, str, int]:
+def _pick_best_company_name(trade_parsed_pages: list[ParsedPage], domain: str = "") -> tuple[str, str, int]:
     candidates: list[tuple[int, str, str, int]] = []
 
-    for page in parsed_pages:
+    for page in trade_parsed_pages:
         title = _normalize_space(getattr(page, "title", ""))
         clean_text = _normalize_space(getattr(page, "clean_text", ""))
 
@@ -205,14 +205,14 @@ def _pick_best_company_name(parsed_pages: list[ParsedPage], domain: str = "") ->
     return fallback, "Domain", (1 if _is_invalid_company_name(fallback) else 0)
 
 
-def _pick_about_summary(parsed_pages: list[ParsedPage]) -> str:
-    for page in parsed_pages:
+def _pick_about_summary(trade_parsed_pages: list[ParsedPage]) -> str:
+    for page in trade_parsed_pages:
         if page.page_type == "about" and page.clean_text:
             return page.clean_text[:2500]
-    for page in parsed_pages:
+    for page in trade_parsed_pages:
         if page.page_type == "home" and page.clean_text:
             return page.clean_text[:2500]
-    for page in parsed_pages:
+    for page in trade_parsed_pages:
         if page.clean_text:
             return page.clean_text[:2500]
     return ""
@@ -271,11 +271,11 @@ def _score_email(email: str, site_domain: str = "", page_type: str = "") -> int:
     return score
 
 
-def _pick_emails(parsed_pages: list[ParsedPage], domain: str = "") -> list[dict]:
+def _pick_emails(trade_parsed_pages: list[ParsedPage], domain: str = "") -> list[dict]:
     candidates: list[dict] = []
     seen = set()
 
-    for page in parsed_pages:
+    for page in trade_parsed_pages:
         emails = getattr(page, "emails_json", None) or []
         for email in emails:
             email = email.strip().lower()
@@ -319,11 +319,11 @@ def _normalize_phone(phone: str | None) -> str:
     return cleaned[:100]
 
 
-def _build_phone_array(parsed_pages: list[ParsedPage]) -> list[dict]:
+def _build_phone_array(trade_parsed_pages: list[ParsedPage]) -> list[dict]:
     candidates: list[dict] = []
     seen = set()
 
-    for page in parsed_pages:
+    for page in trade_parsed_pages:
         phones = getattr(page, "phones_json", None) or []
         for phone in phones:
             normalized = _normalize_phone(phone)
@@ -410,11 +410,11 @@ def _extract_address_and_postal(*texts: str) -> tuple[str, str]:
     return "", ""
 
 
-def _calc_export_signal_score(parsed_pages: list[ParsedPage]) -> int:
+def _calc_export_signal_score(trade_parsed_pages: list[ParsedPage]) -> int:
     score = 0
     all_hits = set()
 
-    for page in parsed_pages:
+    for page in trade_parsed_pages:
         hits = getattr(page, "keyword_hits_json", None) or []
         for item in hits:
             if item:
@@ -434,7 +434,7 @@ def _calc_export_signal_score(parsed_pages: list[ParsedPage]) -> int:
     return min(score, 100)
 
 
-def _merge_contacts(company, parsed_pages: list[ParsedPage]) -> list[dict]:
+def _merge_contacts(company, trade_parsed_pages: list[ParsedPage]) -> list[dict]:
     existing = getattr(company, "contacts", None)
     if isinstance(existing, list) and existing:
         return existing
@@ -442,34 +442,34 @@ def _merge_contacts(company, parsed_pages: list[ParsedPage]) -> list[dict]:
 
 
 def merge_company_by_domain(db: Session, domain: str) -> dict:
-    raw_pages = db.query(RawPage).filter(RawPage.domain == domain).all()
-    if not raw_pages:
+    trade_raw_pages = db.query(RawPage).filter(RawPage.domain == domain).all()
+    if not trade_raw_pages:
         raise ValueError("No raw pages found for this domain")
 
-    raw_page_ids = [page.id for page in raw_pages]
+    raw_page_ids = [page.id for page in trade_raw_pages]
 
-    parsed_pages = (
+    trade_parsed_pages = (
         db.query(ParsedPage)
         .filter(ParsedPage.raw_page_id.in_(raw_page_ids))
         .all()
     )
-    if not parsed_pages:
+    if not trade_parsed_pages:
         raise ValueError("No parsed pages found for this domain")
 
     page_priority = {"about": 1, "home": 2, "contact": 3, "product": 4, "other": 5, "blog": 6}
-    parsed_pages = sorted(parsed_pages, key=lambda x: page_priority.get(x.page_type or "other", 99))
+    trade_parsed_pages = sorted(trade_parsed_pages, key=lambda x: page_priority.get(x.page_type or "other", 99))
 
-    company_name, company_name_source, company_name_needs_cleanup = _pick_best_company_name(parsed_pages, domain=domain)
-    about_summary = _pick_about_summary(parsed_pages)
-    emails = _pick_emails(parsed_pages, domain=domain)
-    phones = _build_phone_array(parsed_pages)
-    export_signal_score = _calc_export_signal_score(parsed_pages)
+    company_name, company_name_source, company_name_needs_cleanup = _pick_best_company_name(trade_parsed_pages, domain=domain)
+    about_summary = _pick_about_summary(trade_parsed_pages)
+    emails = _pick_emails(trade_parsed_pages, domain=domain)
+    phones = _build_phone_array(trade_parsed_pages)
+    export_signal_score = _calc_export_signal_score(trade_parsed_pages)
 
     primary_email = emails[0]["email"] if emails else None
     primary_phone = phones[0]["number"] if phones else None
 
     official_site_url = ""
-    for page in raw_pages:
+    for page in trade_raw_pages:
         if page.url:
             official_site_url = page.url
             break
@@ -500,7 +500,7 @@ def merge_company_by_domain(db: Session, domain: str) -> dict:
     # 新结构
     company.emails = emails if emails else None
     company.phones = phones if phones else None
-    company.contacts = _merge_contacts(company, parsed_pages)
+    company.contacts = _merge_contacts(company, trade_parsed_pages)
 
     if province:
         company.province = province

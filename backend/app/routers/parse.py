@@ -16,7 +16,12 @@ class ParsePageRequest(BaseModel):
 @router.post("/raw-page")
 def parse_page(payload: ParsePageRequest, db: Session = Depends(get_db)):
     try:
-        result = parse_raw_page_and_save(db=db, raw_page_id=payload.raw_page_id)
+        from app.services.openai_compat import try_resolve_chat_client
+
+        ai_client, ai_model = try_resolve_chat_client()
+        result = parse_raw_page_and_save(
+            db=db, raw_page_id=payload.raw_page_id, ai_client=ai_client, ai_model=ai_model
+        )
         return {
             "success": True,
             "data": result

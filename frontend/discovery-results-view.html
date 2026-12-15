@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>找客户搜索结果 · HX TradeOS</title>
+  <script src="./assets/common/js/tradeos-public-base.js?v=20261214-linux1"></script>
+  <script src="./assets/common/js/hx-session.js?v=20261214-vanilla"></script>
+  <script src="./assets/common/js/auth-fetch.js?v=20261214-vanilla"></script>
+  <style>
+    body { margin: 0; font: 14px/1.55 "Segoe UI", "Microsoft YaHei", sans-serif; background: #f4f7f8; color: #1a2b32; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 48px; }
+    h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+    .sub { color: #5a727c; margin: 0 0 14px; }
+    .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; }
+    .toolbar label { display: inline-flex; gap: 6px; align-items: center; color: #3d5560; }
+    .toolbar button { height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: #1f5f74; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    .card { background: #fff; border: 1px solid #d9e3e7; border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(15,40,50,.04); }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e8eef1; vertical-align: top; }
+    th { color: #5a727c; font-weight: 600; font-size: 12px; }
+    a { color: #0b6e6e; word-break: break-all; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #e7f6f3; color: #0b6e6e; }
+    .badge.fail { background: #fdecea; color: #a12020; }
+    .badge.warn { background: #fff4e5; color: #9a6700; }
+    .muted { color: #5a727c; font-size: 12px; }
+    .empty { color: #5a727c; padding: 12px 0; }
+    .contact { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>找客户 · 可联系线索</h1>
+    <p class="sub">默认只显示已抽出邮箱 / 电话 / WhatsApp 的候选站。没有联系方式的网站对跟进没有价值，系统已降权或不选中。</p>
+    <div class="toolbar">
+      <label><input type="checkbox" id="onlyContact" checked /> 仅显示有联系方式</label>
+      <button type="button" id="reloadBtn">刷新</button>
+      <span id="status" class="muted">加载中…</span>
+    </div>
+
+    <section class="card">
+      <h2>候选网站</h2>
+      <div id="sites"></div>
+    </section>
+
+    <section class="card">
+      <h2>最近任务</h2>
+      <div id="tasks"></div>
+    </section>
+  </div>
+  <script>
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function contactCell(s) {
+      var bits = [];
+      if (s.contact_email) bits.push('<div class="contact">' + esc(s.contact_email) + '</div>');
+      if (s.contact_phone) bits.push('<div>' + esc(s.contact_phone) + '</div>');
+      if (s.contact_whatsapp) bits.push('<div>WA ' + esc(s.contact_whatsapp) + '</div>');
+      if (!bits.length) return '<span class="badge warn">无联系方式</span>';
+      return bits.join("");
+    }
+
+    function render(data) {
+      var sitesEl = document.getElementById("sites");
+      var sites = (data && data.sites) || [];
+      if (!sites.length) {
+        sitesEl.innerHTML = '<div class="empty">暂无符合条件的候选站。新搜索会优先保留有联系方式的客户。</div>';
+      } else {
+        sitesEl.innerHTML = '<table><thead><tr><th>任务</th><th>域名</th><th>标题</th><th>联系方式</th><th>分数</th><th>链接</th></tr></thead><tbody>' +
+          sites.map(function (s) {
+            return '<tr><td>#' + esc(s.task_id) + '</td><td><strong>' + esc(s.domain) + '</strong></td><td>' +
+              esc(s.title) + '</td><td>' + contactCell(s) + '</td><td>' + esc(s.confidence_score) +
+              '</td><td><a href="' + esc(s.candidate_url) + '" target="_blank" rel="noopener">打开</a></td></tr>';
+          }).join("") + "</tbody></table>";
+      }
+
+      var tasks = (data && data.tasks) || [];
+      document.getElementById("tasks").innerHTML = '<table><thead><tr><th>ID</th><th>状态</th><th>引擎</th><th>发现</th><th>关键词</th><th>时间</th></tr></thead><tbody>' +
+        tasks.map(function (t) {
+          var cls = (t.status === "failed") ? "badge fail" : "badge";
+          return '<tr><td>#' + esc(t.id) + '</td><td><span class="' + cls + '">' + esc(t.status) +
+            '</span></td><td>' + esc(t.source_engine) + '</td><td>' + esc(t.total_found) +
+            '</td><td>' + esc(t.keyword) + '<div class="muted">' + esc(t.latest_message) +
+            '</div></td><td class="muted">' + esc(t.created_at) + '</td></tr>';
+        }).join("") + "</tbody></table>";
+    }
+
+    function load() {
+      var only = document.getElementById("onlyContact").checked;
+      var status = document.getElementById("status");
+      status.textContent = "加载中…";
+      fetch("/api/discovery/candidates?only_with_contact=" + (only ? "true" : "false") + "&limit=80")
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error((res.j && (res.j.detail || res.j.message)) || "加载失败");
+          render((res.j && res.j.data) || {});
+          var n = (((res.j || {}).data || {}).sites || []).length;
+          status.textContent = "已加载 " + n + " 条" + (only ? "（仅有联系方式）" : "");
+        })
+        .catch(function (err) {
+          status.textContent = (err && err.message) || "加载失败";
+          document.getElementById("sites").innerHTML = '<div class="empty">' + esc(status.textContent) + '</div>';
+        });
+    }
+
+    document.getElementById("reloadBtn").onclick = load;
+    document.getElementById("onlyContact").onchange = load;
+    load();
+  </script>
+</body>
+</html>

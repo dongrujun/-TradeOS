@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HX TradeOS · 海外客户增长工作台</title>
+  <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./assets/css/base.css" />
+  <link rel="stylesheet" href="./assets/css/entry.css" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-perf1" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-workspace.css?v=20261214-perf1" />
+</head>
+<body class="tradeos-ui">
+  <section class="entry-screen">
+    <div class="entry-screen__bg"></div>
+    <div class="entry-screen__content">
+      <div class="entry-screen__badge">宏翔 · ERP</div>
+      <h1 class="entry-screen__title">HX TradeOS</h1>
+      <p class="entry-screen__subtitle">
+        对接宏翔 ERP 客户主数据，从海外开发到销售跟进，收进同一套工作台。
+      </p>
+      <div class="entry-screen__actions">
+        <button type="button" class="entry-screen__btn entry-screen__btn--primary" id="btnEnterLogin">进入系统</button>
+        <button type="button" class="entry-screen__btn entry-screen__btn--ghost" id="btnEnterWorkspace">直接进入工作台</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="./assets/common/js/hx-session.js?v=20261214-vanilla"></script>
+  <script>
+    (function () {
+      document.getElementById("btnEnterLogin").addEventListener("click", function () {
+        location.href = "./login.html";
+      });
+      document.getElementById("btnEnterWorkspace").addEventListener("click", function () {
+        if (window.HxSession && HxSession.isLoggedIn()) {
+          location.href = "./index.html?stage=workspace&tab=agent";
+        } else {
+          location.href = "./login.html?next=" + encodeURIComponent("./index.html?stage=workspace&tab=agent");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

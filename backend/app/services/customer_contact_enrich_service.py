@@ -153,7 +153,7 @@ def _fetch_page(url: str) -> dict:
 def _upsert_temp_page_data(db: Session, customer: Customer, fetched_pages: list[dict]) -> None:
     """
     轻量写库：
-    - 尽量复用现有 raw_pages / parsed_pages
+    - 尽量复用现有 trade_raw_pages / trade_parsed_pages
     - 这里只做最小落库，避免影响你当前主链
     """
     domain = _normalize_domain(customer.website or "")
@@ -206,22 +206,22 @@ def enrich_customer_contact_by_customer_id(db: Session, customer_id: int) -> dic
             .first()
         )
 
-    parsed_pages = []
+    trade_parsed_pages = []
     if company:
-        raw_pages = db.query(RawPage).filter(RawPage.domain.like(f"%{domain}%")).all()
-        raw_page_ids = [x.id for x in raw_pages]
+        trade_raw_pages = db.query(RawPage).filter(RawPage.domain.like(f"%{domain}%")).all()
+        raw_page_ids = [x.id for x in trade_raw_pages]
         if raw_page_ids:
-            parsed_pages = db.query(ParsedPage).filter(ParsedPage.raw_page_id.in_(raw_page_ids)).all()
+            trade_parsed_pages = db.query(ParsedPage).filter(ParsedPage.raw_page_id.in_(raw_page_ids)).all()
 
     # ===== 第一步：先用已有页面 =====
     page_priority = {"contact": 1, "about": 2, "home": 3, "other": 4, "product": 5, "blog": 6}
-    parsed_pages = sorted(parsed_pages, key=lambda x: page_priority.get(x.page_type or "other", 99))
+    trade_parsed_pages = sorted(trade_parsed_pages, key=lambda x: page_priority.get(x.page_type or "other", 99))
 
     combined_text_parts = []
     all_emails = set()
     all_phones = set()
 
-    for page in parsed_pages:
+    for page in trade_parsed_pages:
         if page.title:
             combined_text_parts.append(page.title)
         if page.clean_text:

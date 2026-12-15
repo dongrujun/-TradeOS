@@ -2,7 +2,7 @@
 [FILE ROLE NOTE] 邮件事件模型
 功能: 记录 generated/opened/replied 等邮件事件，是打开次数与时间轴的核心来源。
 调用方: 邮件追踪、任务时间轴、统计
-依赖: 依赖 outreach_tasks 关联
+依赖: 依赖 trade_outreach_tasks 关联
 删除建议: 不能删；打开时间轴与事件统计会失效
 """
 from sqlalchemy import Column, BigInteger, String, DateTime, Text
@@ -12,7 +12,7 @@ from app.core.database import Base
 
 
 class EmailEvent(Base):
-    __tablename__ = "email_events"
+    __tablename__ = "trade_email_events"
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
 

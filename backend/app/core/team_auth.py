@@ -47,6 +47,12 @@ def make_token(user: Dict[str, Any]) -> str:
         "role": user.get("role") or "sales",
         "exp": int(time.time()) + TOKEN_TTL_SECONDS,
     }
+    company = (user.get("company_code") or "").strip()
+    if company:
+        payload["company_code"] = company
+    erp_user = (user.get("erp_user_code") or "").strip()
+    if erp_user:
+        payload["erp_user_code"] = erp_user
     payload_b64 = _b64_encode(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     sig = hmac.new(_secret(), payload_b64.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{payload_b64}.{sig}"
@@ -163,7 +169,7 @@ def user_from_headers_or_token(
 
 def resolve_user_from_db(db: Session, user: Dict[str, Any]) -> Dict[str, Any]:
     """
-    用 user_id / username 回查 app_users，解决中文用户名通过 Header 传输乱码的问题。
+    用 user_id / username 回查 trade_app_users，解决中文用户名通过 Header 传输乱码的问题。
     前端只要传 token 或 X-User-Id，后端自动补 display_name。
     """
     if not user:
@@ -184,10 +190,10 @@ def resolve_user_from_db(db: Session, user: Dict[str, Any]) -> Dict[str, Any]:
             row = db.execute(
                 text(
                     """
-                    SELECT id, username, display_name, role, status
-                    FROM app_users
+                    SELECT TOP 1 id, username, display_name, role, status
+                    FROM trade_app_users
                     WHERE id = :id
-                    LIMIT 1
+                    
                     """
                 ),
                 {"id": uid},
@@ -200,10 +206,10 @@ def resolve_user_from_db(db: Session, user: Dict[str, Any]) -> Dict[str, Any]:
             row = db.execute(
                 text(
                     """
-                    SELECT id, username, display_name, role, status
-                    FROM app_users
+                    SELECT TOP 1 id, username, display_name, role, status
+                    FROM trade_app_users
                     WHERE username = :username
-                    LIMIT 1
+                    
                     """
                 ),
                 {"username": username},
@@ -229,7 +235,7 @@ def table_columns(db: Session, table_name: str) -> set[str]:
             """
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -244,7 +250,7 @@ def table_exists(db: Session, table_name: str) -> bool:
             """
             SELECT COUNT(*)
             FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -265,10 +271,10 @@ def insert_action_log(
     action_result: Optional[str] = None,
     remark: Optional[str] = None,
 ):
-    if not table_exists(db, "user_action_logs"):
+    if not table_exists(db, "trade_user_action_logs"):
         return
 
-    cols = table_columns(db, "user_action_logs")
+    cols = table_columns(db, "trade_user_action_logs")
     data = {
         "user_id": user.get("id"),
         "user_name": user.get("display_name") or user.get("username"),
@@ -287,7 +293,7 @@ def insert_action_log(
 
     keys = list(data.keys())
     sql = f"""
-        INSERT INTO user_action_logs ({", ".join(keys)})
+        INSERT INTO trade_user_action_logs ({", ".join(keys)})
         VALUES ({", ".join(":" + k for k in keys)})
     """
     db.execute(text(sql), data)

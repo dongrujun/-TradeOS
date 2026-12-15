@@ -1,4 +1,4 @@
--- Chanzi TradeOS database schema
+-- HX TradeOS database schema
 -- Contains table structures only; no customer or production data.
 
 SET NAMES utf8mb4;

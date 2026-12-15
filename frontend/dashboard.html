@@ -3,25 +3,38 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>数据看板 · 铲子 TradeOS</title>
+  <title>数据看板 · HX TradeOS</title>
 
-  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script src="./assets/vendor/echarts.min.js"></script>
 
   <link rel="stylesheet" href="./assets/css/base.css" />
   <link rel="stylesheet" href="./assets/css/topbar.css" />
   <link rel="stylesheet" href="./assets/pages/dashboard/dashboard.css?v=20260511-funnel-detail" />
 
   <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20260728.3" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-embed6" />
   <link rel="stylesheet" href="./assets/tradeos/tradeos-pages.css?v=20260728.3" />
+
+  <script src="./assets/common/js/tradeos-public-base.js?v=20261214-linux1"></script>
+  <script src="./assets/common/js/hx-session.js?v=20261214-vanilla"></script>
+  <script src="./assets/pages/workspace/erp-embed-boot.js?v=20261214-embed6"></script>
+  <script>
+  (function () {
+    if (new URLSearchParams(location.search || "").get("erp_ticket")) return;
+    if (!HxSession.isLoggedIn()) {
+      location.replace("./login.html?next=" + encodeURIComponent("./dashboard.html"));
+    }
+  })();
+  </script>
 </head>
 <body class="tradeos-ui" data-tradeos-page="analytics" data-tradeos-shell="always">
   <div id="dashboardApp" class="dashboard-page">
     <div class="dashboard-shell">
       <header class="workspace-topbar">
         <div class="workspace-topbar__brand">
-          <div class="workspace-topbar__logo">D</div>
+          <div class="workspace-topbar__logo" aria-hidden="true">
+            <img src="./assets/tradeos/favicon.svg" alt="" width="28" height="28" />
+          </div>
           <div>
             <h1 class="workspace-topbar__title">数据看板</h1>
             <p class="workspace-topbar__desc">客户增长、触达执行与转化进展的统一视图</p>
@@ -33,60 +46,61 @@
           <a href="index.html" class="workspace-tab">客户资产</a>
           <a href="task-center.html" class="workspace-tab">开发任务</a>
           <a href="dashboard.html" class="workspace-tab is-active">数据看板</a>
+          <a href="erp-customers.html" class="workspace-tab">ERP 客户</a>
           <a data-admin-only-team="1" href="team-dashboard.html" class="workspace-tab js-admin-only-team-entry" style="display:none;">团队看板</a>
           <a href="index.html" class="workspace-tab">返回工作台</a>
         </div>
       </header>
 
-      <section v-if="loading" class="dashboard-empty">
+      <section id="dashboardLoading" class="dashboard-empty">
         <div class="dashboard-empty__icon">⏳</div>
         <h3 class="dashboard-empty__title">数据看板加载中</h3>
         <p class="dashboard-empty__desc">正在读取数据库统计结果。</p>
       </section>
 
-      <section v-else-if="errorMessage" class="dashboard-empty dashboard-empty--error">
+      <section id="dashboardError" class="dashboard-empty dashboard-empty--error" hidden>
         <div class="dashboard-empty__icon">⚠️</div>
         <h3 class="dashboard-empty__title">数据看板加载失败</h3>
-        <p class="dashboard-empty__desc">{{ errorMessage }}</p>
-        <button class="dashboard-retry-btn" @click="fetchOverview">重新加载</button>
+        <p id="dashboardErrorMsg" class="dashboard-empty__desc"></p>
+        <button id="btnRetryOverview" class="dashboard-retry-btn" type="button">重新加载</button>
       </section>
 
-      <template v-else>
+      <div id="dashboardMain" hidden>
         <section class="dashboard-kpi-grid">
           <div class="dashboard-kpi-card">
             <div class="dashboard-kpi-card__label">客户总量</div>
-            <div class="dashboard-kpi-card__value">{{ formatNumber(kpis.total_customers) }}</div>
+            <div id="kpiTotalCustomers" class="dashboard-kpi-card__value">0</div>
             <div class="dashboard-kpi-card__sub">客户池累计总数</div>
           </div>
 
           <div class="dashboard-kpi-card">
             <div class="dashboard-kpi-card__label">有效邮箱客户</div>
-            <div class="dashboard-kpi-card__value">{{ formatNumber(kpis.has_email_customers) }}</div>
-            <div class="dashboard-kpi-card__sub">今日新增 {{ formatNumber(kpis.new_customers_today) }}</div>
+            <div id="kpiHasEmail" class="dashboard-kpi-card__value">0</div>
+            <div id="kpiNewToday" class="dashboard-kpi-card__sub">今日新增 0</div>
           </div>
 
           <div class="dashboard-kpi-card">
             <div class="dashboard-kpi-card__label">开发信任务</div>
-            <div class="dashboard-kpi-card__value">{{ formatNumber(kpis.total_tasks) }}</div>
-            <div class="dashboard-kpi-card__sub">草稿 {{ formatNumber(kpis.draft_tasks) }}</div>
+            <div id="kpiTotalTasks" class="dashboard-kpi-card__value">0</div>
+            <div id="kpiDraftTasks" class="dashboard-kpi-card__sub">草稿 0</div>
           </div>
 
           <div class="dashboard-kpi-card">
             <div class="dashboard-kpi-card__label">已发送</div>
-            <div class="dashboard-kpi-card__value">{{ formatNumber(kpis.total_sent) }}</div>
-            <div class="dashboard-kpi-card__sub">今日发送 {{ formatNumber(kpis.today_sent) }}</div>
+            <div id="kpiTotalSent" class="dashboard-kpi-card__value">0</div>
+            <div id="kpiTodaySent" class="dashboard-kpi-card__sub">今日发送 0</div>
           </div>
 
           <div class="dashboard-kpi-card">
             <div class="dashboard-kpi-card__label">已打开</div>
-            <div class="dashboard-kpi-card__value">{{ formatNumber(kpis.total_opened) }}</div>
-            <div class="dashboard-kpi-card__sub">打开率 {{ formatPercent(kpis.open_rate) }}</div>
+            <div id="kpiTotalOpened" class="dashboard-kpi-card__value">0</div>
+            <div id="kpiOpenRate" class="dashboard-kpi-card__sub">打开率 0.00%</div>
           </div>
 
           <div class="dashboard-kpi-card">
             <div class="dashboard-kpi-card__label">已回复</div>
-            <div class="dashboard-kpi-card__value">{{ formatNumber(kpis.total_replied) }}</div>
-            <div class="dashboard-kpi-card__sub">回复率 {{ formatPercent(kpis.reply_rate) }}</div>
+            <div id="kpiTotalReplied" class="dashboard-kpi-card__value">0</div>
+            <div id="kpiReplyRate" class="dashboard-kpi-card__sub">回复率 0.00%</div>
           </div>
         </section>
 
@@ -125,169 +139,110 @@
             <div id="funnelChart" class="dashboard-chart dashboard-chart--funnel"></div>
 
             <div class="dashboard-funnel-summary">
-              <button class="dashboard-funnel-step" type="button" @click="openFunnelDetail('pool')">
+              <button class="dashboard-funnel-step" type="button" data-funnel-stage="pool">
                 <span class="dashboard-funnel-step__label">可触达客户</span>
-                <span class="dashboard-funnel-step__value">{{ formatNumber(funnel.pool) }}</span>
+                <span id="funnelPool" class="dashboard-funnel-step__value">0</span>
                 <span class="dashboard-funnel-step__hint">点击查看名单</span>
               </button>
-              <button class="dashboard-funnel-step" type="button" @click="openFunnelDetail('sent')">
+              <button class="dashboard-funnel-step" type="button" data-funnel-stage="sent">
                 <span class="dashboard-funnel-step__label">已发送客户</span>
-                <span class="dashboard-funnel-step__value">{{ formatNumber(funnel.sent) }}</span>
+                <span id="funnelSent" class="dashboard-funnel-step__value">0</span>
                 <span class="dashboard-funnel-step__hint">点击查看发送客户</span>
               </button>
-              <button class="dashboard-funnel-step" type="button" @click="openFunnelDetail('opened')">
+              <button class="dashboard-funnel-step" type="button" data-funnel-stage="opened">
                 <span class="dashboard-funnel-step__label">已打开客户</span>
-                <span class="dashboard-funnel-step__value">{{ formatNumber(funnel.opened) }}</span>
+                <span id="funnelOpened" class="dashboard-funnel-step__value">0</span>
                 <span class="dashboard-funnel-step__hint">点击查看打开次数</span>
               </button>
-              <button class="dashboard-funnel-step" type="button" @click="openFunnelDetail('replied')">
+              <button class="dashboard-funnel-step" type="button" data-funnel-stage="replied">
                 <span class="dashboard-funnel-step__label">已回复客户</span>
-                <span class="dashboard-funnel-step__value">{{ formatNumber(funnel.replied) }}</span>
+                <span id="funnelReplied" class="dashboard-funnel-step__value">0</span>
                 <span class="dashboard-funnel-step__hint">点击查看回复客户</span>
               </button>
             </div>
           </div>
         </section>
-      </template>
+      </div>
     </div>
 
-    <div
-      v-if="provinceDetailVisible"
-      class="dashboard-detail-backdrop"
-      @click="closeProvinceDetail"
-    ></div>
+    <div id="provinceDetailBackdrop" class="dashboard-detail-backdrop" hidden></div>
 
-    <section :class="['dashboard-detail-panel', provinceDetailVisible ? 'is-open' : '']">
+    <section id="provinceDetailPanel" class="dashboard-detail-panel">
       <div class="dashboard-detail-panel__header">
         <div>
-          
-          <h3 class="dashboard-detail-panel__title">{{ currentProvince || '地区明细' }}</h3>
+          <h3 id="provinceDetailTitle" class="dashboard-detail-panel__title">地区明细</h3>
           <p class="dashboard-detail-panel__desc">该地区有效邮箱客户的城市分布</p>
         </div>
-
-        <button class="dashboard-detail-panel__close" @click="closeProvinceDetail">✕</button>
+        <button id="btnCloseProvinceDetail" class="dashboard-detail-panel__close" type="button">✕</button>
       </div>
 
       <div class="dashboard-detail-panel__body">
-        <div v-if="provinceDetailLoading" class="dashboard-detail-empty">
+        <div id="provinceDetailLoading" class="dashboard-detail-empty" hidden>
           正在加载地区明细...
         </div>
-
-        <div v-else-if="!provinceCityData.length" class="dashboard-detail-empty">
+        <div id="provinceDetailEmpty" class="dashboard-detail-empty" hidden>
           当前地区暂无城市数据
         </div>
-
-        <div v-else id="provinceDetailChart" class="dashboard-detail-chart"></div>
+        <div id="provinceDetailChart" class="dashboard-detail-chart" hidden></div>
       </div>
     </section>
 
+    <div id="funnelDetailBackdrop" class="dashboard-detail-backdrop" hidden></div>
 
-    <div
-      v-if="funnelDetailVisible"
-      class="dashboard-detail-backdrop"
-      @click="closeFunnelDetail"
-    ></div>
-
-    <section :class="['dashboard-detail-panel', 'dashboard-detail-panel--wide', funnelDetailVisible ? 'is-open' : '']">
+    <section id="funnelDetailPanel" class="dashboard-detail-panel dashboard-detail-panel--wide">
       <div class="dashboard-detail-panel__header dashboard-detail-panel__header--stacked">
         <div class="dashboard-detail-panel__header-row">
           <div>
-            
-            <h3 class="dashboard-detail-panel__title">{{ getFunnelStageLabel(funnelDetailStage) }}</h3>
+            <h3 id="funnelDetailTitle" class="dashboard-detail-panel__title">漏斗客户明细</h3>
             <p class="dashboard-detail-panel__desc">
               按客户聚合展示，重点看客户名称、邮箱、打开次数、最近打开时间和基本资料。
             </p>
           </div>
-          <button class="dashboard-detail-panel__close" @click="closeFunnelDetail">✕</button>
+          <button id="btnCloseFunnelDetail" class="dashboard-detail-panel__close" type="button">✕</button>
         </div>
 
         <div class="dashboard-filter-bar">
           <label class="dashboard-filter-item">
             <span>开始日期</span>
-            <input type="date" v-model="funnelDateFrom" />
+            <input type="date" id="funnelDateFrom" />
           </label>
           <label class="dashboard-filter-item">
             <span>结束日期</span>
-            <input type="date" v-model="funnelDateTo" />
+            <input type="date" id="funnelDateTo" />
           </label>
-          <button class="dashboard-filter-btn" type="button" @click="fetchFunnelDetail(1)">筛选</button>
-          <button class="dashboard-filter-btn dashboard-filter-btn--ghost" type="button" @click="clearFunnelDateFilter">全部</button>
+          <button id="btnFunnelFilter" class="dashboard-filter-btn" type="button">筛选</button>
+          <button id="btnFunnelFilterAll" class="dashboard-filter-btn dashboard-filter-btn--ghost" type="button">全部</button>
         </div>
       </div>
 
       <div class="dashboard-detail-panel__body">
-        <div v-if="funnelDetailLoading" class="dashboard-detail-empty">
+        <div id="funnelDetailLoading" class="dashboard-detail-empty" hidden>
           正在加载客户明细...
         </div>
-
-        <div v-else-if="!funnelRows.length" class="dashboard-detail-empty">
+        <div id="funnelDetailEmpty" class="dashboard-detail-empty" hidden>
           当前漏斗层级暂无客户数据
         </div>
 
-        <template v-else>
+        <div id="funnelDetailContent" hidden>
           <div class="dashboard-detail-toolbar">
-            <span>共 {{ formatNumber(funnelTotal) }} 个客户</span>
-            <span>第 {{ funnelPage }} / {{ funnelTotalPages || 1 }} 页</span>
+            <span id="funnelTotalLabel">共 0 个客户</span>
+            <span id="funnelPageLabel">第 1 / 1 页</span>
           </div>
 
-          <div class="dashboard-customer-list">
-            <article v-for="row in funnelRows" :key="row.customer_id" class="dashboard-customer-card">
-              <div class="dashboard-customer-card__main">
-                <div>
-                  <h4 class="dashboard-customer-card__title">{{ row.company_name || '未命名客户' }}</h4>
-                  <p class="dashboard-customer-card__meta">
-                    {{ row.country || '未知国家' }} / {{ row.province || '未知地区' }} / {{ row.city_name || '未知城市' }} · {{ row.industry || '未分类行业' }}
-                  </p>
-                </div>
-                <div class="dashboard-customer-card__score">Score {{ row.score || 0 }}</div>
-              </div>
-
-              <div class="dashboard-customer-card__grid">
-                <div>
-                  <span>邮箱</span>
-                  <strong>{{ row.email || '-' }}</strong>
-                </div>
-                <div>
-                  <span>电话</span>
-                  <strong>{{ row.phone || '-' }}</strong>
-                </div>
-                <div>
-                  <span>打开次数</span>
-                  <strong>{{ formatNumber(row.total_open_count) }}</strong>
-                </div>
-                <div>
-                  <span>最近打开</span>
-                  <strong>{{ formatDateTime(row.last_opened_at) }}</strong>
-                </div>
-                <div>
-                  <span>最近发送</span>
-                  <strong>{{ formatDateTime(row.latest_sent_at) }}</strong>
-                </div>
-                <div>
-                  <span>回复状态</span>
-                  <strong>{{ row.reply_status || 'none' }}</strong>
-                </div>
-              </div>
-
-              <div class="dashboard-customer-card__footer">
-                <a v-if="row.website" :href="row.website" target="_blank" rel="noopener">打开官网</a>
-                <span v-if="row.latest_subject">最近主题：{{ row.latest_subject }}</span>
-              </div>
-            </article>
-          </div>
+          <div id="funnelCustomerList" class="dashboard-customer-list"></div>
 
           <div class="dashboard-pagination">
-            <button type="button" :disabled="funnelPage <= 1" @click="fetchFunnelDetail(funnelPage - 1)">上一页</button>
-            <button type="button" :disabled="funnelPage >= funnelTotalPages" @click="fetchFunnelDetail(funnelPage + 1)">下一页</button>
+            <button type="button" id="btnFunnelPrev">上一页</button>
+            <button type="button" id="btnFunnelNext">下一页</button>
           </div>
-        </template>
+        </div>
       </div>
     </section>
   </div>
 
-  <script src="./assets/common/js/auth-fetch.js?v=20260514-user-identity-fix"></script>
-  <script src="./assets/pages/dashboard/dashboard.js?v=20260511-funnel-detail"></script>
-
+  <script src="./assets/common/js/hx-dom.js?v=20261214-vanilla"></script>
+  <script src="./assets/common/js/auth-fetch.js?v=20261214-linux1"></script>
+  <script src="./assets/pages/dashboard/dashboard.js?v=20261214-vanilla"></script>
 
 <script>
 (function strictAdminOnlyTeamDashboardEntry() {
@@ -319,6 +274,6 @@
 })();
 </script>
 
-  <script src="./assets/tradeos/tradeos-shell.js?v=20260728.3"></script>
+  <script src="./assets/tradeos/tradeos-shell.js?v=20261214-embed6"></script>
 </body>
 </html>

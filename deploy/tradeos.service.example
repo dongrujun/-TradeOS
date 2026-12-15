@@ -1,14 +1,19 @@
+# Example unit — production copy lives as hx-tradeos.service
+# Install: cp deploy/hx-tradeos.service /etc/systemd/system/ && systemctl enable --now hx-tradeos
+
 [Unit]
-Description=Chanzi TradeOS FastAPI
-After=network.target mysql.service
+Description=HX TradeOS FastAPI (Linux edge)
+After=network.target
 
 [Service]
 Type=simple
-User=tradeos
-Group=tradeos
-WorkingDirectory=/opt/chanzi-tradeos/backend
-EnvironmentFile=/opt/chanzi-tradeos/backend/.env
-ExecStart=/opt/chanzi-tradeos/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8010
+User=root
+WorkingDirectory=/opt/hx-tradeos/backend
+Environment=PYTHONPATH=/opt/hx-tradeos/backend
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONUTF8=1
+# 0.0.0.0 so weberp nginx (Docker bridge) reaches via 172.17.0.1:8010
+ExecStart=/opt/hx-tradeos/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8010
 Restart=always
 RestartSec=5
 

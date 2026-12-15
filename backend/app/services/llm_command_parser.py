@@ -155,20 +155,32 @@ def _normalize_result(parsed: dict[str, Any]) -> dict[str, Any]:
 
 
 def llm_parse_user_command(message: str) -> dict[str, Any]:
-    api_key = settings.DEEPSEEK_API_KEY or os.getenv("OPENAI_API_KEY", "")
-    if not api_key:
-        raise RuntimeError("LLM API key is not configured")
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": message},
+    ]
+    try:
+        from app.services.erp_llm import resolve_llm_endpoint
 
-    base_url = settings.DEEPSEEK_BASE_URL or "https://api.deepseek.com"
-    model = settings.COMMAND_PARSE_MODEL or settings.DEEPSEEK_MODEL
+        erp = resolve_llm_endpoint()
+    except Exception:
+        erp = None
+
+    if erp:
+        api_key = erp["api_key"]
+        base_url = erp["base_url"]
+        model = erp.get("model") or "erp-coding"
+    else:
+        api_key = settings.DEEPSEEK_API_KEY or os.getenv("OPENAI_API_KEY", "")
+        if not api_key:
+            raise RuntimeError("LLM API key is not configured（或从 ERP 客户增长菜单进入）")
+        base_url = settings.DEEPSEEK_BASE_URL or "https://api.deepseek.com"
+        model = settings.COMMAND_PARSE_MODEL or settings.DEEPSEEK_MODEL
 
     payload = {
         "model": model,
         "temperature": 0.1,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": message},
-        ],
+        "messages": messages,
     }
     headers = {
         "Authorization": f"Bearer {api_key}",

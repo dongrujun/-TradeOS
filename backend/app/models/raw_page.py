@@ -4,7 +4,7 @@ from app.core.database import Base
 
 
 class RawPage(Base):
-    __tablename__ = "raw_pages"
+    __tablename__ = "trade_raw_pages"
 
     id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
     url = Column(Text, nullable=False)

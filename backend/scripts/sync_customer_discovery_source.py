@@ -24,15 +24,15 @@ with conn.cursor() as cur:
     print("===== sync by exact domain / website =====")
 
     cur.execute("""
-        UPDATE customers c
-        JOIN discovered_websites dw
+        UPDATE trade_customers c
+        JOIN trade_discovered_websites dw
           ON (
             LOWER(REPLACE(REPLACE(REPLACE(c.website, 'https://', ''), 'http://', ''), 'www.', ''))
             LIKE CONCAT('%', LOWER(REPLACE(dw.domain, 'www.', '')), '%')
             OR LOWER(REPLACE(dw.candidate_url, 'www.', ''))
             LIKE CONCAT('%', LOWER(REPLACE(REPLACE(REPLACE(c.website, 'https://', ''), 'http://', ''), 'www.', '')), '%')
           )
-        JOIN discovery_tasks dt ON dt.id = dw.task_id
+        JOIN trade_discovery_tasks dt ON dt.id = dw.task_id
         SET
           c.discovery_task_id = dt.id,
           c.discovery_task_keyword = dt.keyword,
@@ -43,11 +43,11 @@ with conn.cursor() as cur:
           AND dw.task_id IS NOT NULL
           AND COALESCE(c.website, '') <> ''
     """)
-    print("updated customers:", cur.rowcount)
+    print("updated trade_customers:", cur.rowcount)
 
-    print("\n===== sample synced customers =====")
+    print("\n===== sample synced trade_customers =====")
     cur.execute("""
-        SELECT
+        SELECT TOP 30
           id,
           company_name,
           website,
@@ -56,10 +56,10 @@ with conn.cursor() as cur:
           discovery_task_user_id,
           discovery_task_user_name,
           created_at
-        FROM customers
+        FROM trade_customers
         WHERE discovery_task_id IS NOT NULL
         ORDER BY id DESC
-        LIMIT 30
+        
     """)
     for row in cur.fetchall():
         print(row)

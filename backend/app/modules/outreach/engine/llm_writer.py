@@ -134,32 +134,48 @@ def generate_email_with_llm(
       - DEEPSEEK_MODEL
     """
 
-    api_base = _first_env(
-        "LLM_API_BASE",
-        "OPENAI_API_BASE",
-        "OPENAI_BASE_URL",
-        "DEEPSEEK_API_BASE",
-    )
-    api_key = _first_env(
-        "LLM_API_KEY",
-        "OPENAI_API_KEY",
-        "DEEPSEEK_API_KEY",
-    )
-    model = _first_env(
-        "LLM_MODEL",
-        "OPENAI_MODEL",
-        "DEEPSEEK_MODEL",
-        default="deepseek-v4-flash",
-    )
+    # 优先：ERP 嵌入会话里的 HXAgent LLM JWT（/api/hx-agent/llm/v1）
+    erp_endpoint = None
+    try:
+        from app.services.erp_llm import resolve_llm_endpoint
+
+        erp_endpoint = resolve_llm_endpoint()
+    except Exception:
+        erp_endpoint = None
+
+    if erp_endpoint:
+        api_base = erp_endpoint["base_url"]
+        api_key = erp_endpoint["api_key"]
+        model = erp_endpoint.get("model") or "erp-coding"
+    else:
+        api_base = _first_env(
+            "LLM_API_BASE",
+            "OPENAI_API_BASE",
+            "OPENAI_BASE_URL",
+            "DEEPSEEK_API_BASE",
+        )
+        api_key = _first_env(
+            "LLM_API_KEY",
+            "OPENAI_API_KEY",
+            "DEEPSEEK_API_KEY",
+        )
+        model = _first_env(
+            "LLM_MODEL",
+            "OPENAI_MODEL",
+            "DEEPSEEK_MODEL",
+            default="deepseek-v4-flash",
+        )
 
     if not api_base:
         raise ValueError(
             "缺少环境变量：LLM_API_BASE / OPENAI_API_BASE / OPENAI_BASE_URL / DEEPSEEK_API_BASE"
+            "（或从 ERP 客户增长菜单进入以使用企业模型）"
         )
 
     if not api_key:
         raise ValueError(
             "缺少环境变量：LLM_API_KEY / OPENAI_API_KEY / DEEPSEEK_API_KEY"
+            "（或从 ERP 客户增长菜单进入以使用企业模型）"
         )
 
     base = api_base.rstrip("/")

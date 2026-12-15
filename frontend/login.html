@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 · HX TradeOS</title>
+  <link rel="icon" href="./assets/tradeos/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./assets/css/base.css" />
+  <link rel="stylesheet" href="./assets/css/login.css" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-core.css?v=20261214-perf1" />
+  <link rel="stylesheet" href="./assets/tradeos/tradeos-workspace.css?v=20261214-perf1" />
+</head>
+<body class="tradeos-ui">
+  <section class="login-screen">
+    <div class="login-card">
+      <div class="login-card__head">
+        <div class="login-card__logo" aria-hidden="true">
+          <img src="./assets/tradeos/favicon.svg" alt="" width="28" height="28" />
+        </div>
+        <div>
+          <h2 class="login-card__title">登录 HX TradeOS</h2>
+          <p class="login-card__desc">宏翔 ERP 客户增长工作台</p>
+        </div>
+      </div>
+
+      <div class="login-card__body">
+        <div class="login-field">
+          <label class="login-field__label" for="loginUsername">账号</label>
+          <input id="loginUsername" type="text" class="login-field__input" placeholder="请输入账号，如 admin" autocomplete="username" />
+        </div>
+
+        <div class="login-field">
+          <label class="login-field__label" for="loginPassword">密码</label>
+          <input id="loginPassword" type="password" class="login-field__input" placeholder="请输入密码" autocomplete="current-password" />
+          <button type="button" class="login-field__toggle" id="btnTogglePwd">显示</button>
+        </div>
+
+        <div id="loginError" class="login-error" hidden></div>
+
+        <div class="login-card__actions">
+          <button type="button" class="login-btn login-btn--ghost" id="btnBackEntry">返回首页</button>
+          <button type="button" class="login-btn login-btn--primary" id="btnLogin">登录进入</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="./assets/common/js/hx-session.js?v=20261214-vanilla"></script>
+  <script src="./assets/pages/login/login-vanilla.js?v=20261214-vanilla"></script>
+</body>
+</html>

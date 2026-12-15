@@ -4,7 +4,7 @@ from app.core.database import Base
 from sqlalchemy.sql import func
 
 class Task(Base):
-    __tablename__ = "tasks"
+    __tablename__ = "trade_tasks"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     keyword = Column(String(255), nullable=False)
@@ -15,4 +15,4 @@ class Task(Base):
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
     # 如果需要，可以在这里加入一个关联客户的字段，方便查看
-    # customers = relationship("Customer", back_populates="tasks")
+    # trade_customers = relationship("Customer", back_populates="tasks")

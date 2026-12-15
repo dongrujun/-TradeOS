@@ -4,7 +4,7 @@ from app.core.database import Base
 
 
 class DiscoveredWebsite(Base):
-    __tablename__ = "discovered_websites"
+    __tablename__ = "trade_discovered_websites"
 
     id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
     task_id = Column(BigInteger, nullable=True, index=True)
@@ -17,4 +17,7 @@ class DiscoveredWebsite(Base):
     is_selected = Column(Integer, nullable=True, default=0)
     confidence_score = Column(Integer, nullable=True, default=0)
     global_rank = Column(Integer, nullable=True)
+    contact_email = Column(String(255), nullable=True)
+    contact_phone = Column(String(80), nullable=True)
+    contact_whatsapp = Column(String(80), nullable=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())

@@ -1,0 +1,20 @@
+[Unit]
+Description=HX TradeOS FastAPI (Linux edge)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/hx-tradeos/backend
+# Env comes from backend/.env via python-dotenv (avoids systemd EnvironmentFile
+# quoting issues with ODBC driver names and percent-encoded DATABASE_URL).
+Environment=PYTHONPATH=/opt/hx-tradeos/backend
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONUTF8=1
+# 0.0.0.0 so weberp nginx (Docker bridge) can reach via 172.17.0.1:8010
+ExecStart=/opt/hx-tradeos/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8010
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

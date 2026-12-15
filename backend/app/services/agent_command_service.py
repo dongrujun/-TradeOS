@@ -7,11 +7,24 @@ from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
+from app.core.enterprise_db import enterprise_mode_enabled, open_enterprise_session
+from app.core.request_context import get_company_code, set_company_code
 from app.models.discovery_task import DiscoveryTask
 from app.models.discovered_website import DiscoveredWebsite
 from app.modules.outreach.engine.business_profile_manager import load_business_profile
 from app.services.agent_discovery_service import discover_customers_by_keyword
 from app.services.llm_command_parser import llm_parse_user_command
+
+
+def _open_task_session(company_code: str | None = None):
+    """Background tasks must reopen the same enterprise DB as the HTTP request."""
+    code = (company_code or get_company_code() or "").strip()
+    if enterprise_mode_enabled():
+        if not code:
+            raise RuntimeError("企业独库模式下后台任务缺少 company_code")
+        set_company_code(code)
+        return open_enterprise_session(code)
+    return SessionLocal()
 
 
 COUNTRY_MAP = {
@@ -152,7 +165,35 @@ def _extract_source_engine(message: str) -> str:
     for key, value in SOURCE_ENGINE_MAP.items():
         if key in lower:
             return value
-    return "brightdata"
+    return ""  # empty → enterprise primary at create time
+
+
+def _apply_enterprise_discovery_defaults(
+    db: Session,
+    parsed: dict[str, Any],
+) -> dict[str, Any]:
+    """Fill source_engine / budget from trade_discovery_settings when missing."""
+    from app.services.discovery_settings_service import (
+        get_discovery_settings,
+        merge_requirements_with_settings,
+        resolve_engine_chain,
+    )
+
+    try:
+        cfg = get_discovery_settings(db)
+    except Exception:
+        cfg = None
+
+    out = dict(parsed or {})
+    engine = str(out.get("source_engine") or "").strip().lower()
+    if engine in ("", "mock", "auto", "default"):
+        chain = resolve_engine_chain(cfg)
+        out["source_engine"] = chain[0] if chain else "dataforseo"
+    out["requirements"] = merge_requirements_with_settings(
+        out.get("requirements") if isinstance(out.get("requirements"), dict) else {},
+        cfg,
+    )
+    return out
 
 
 
@@ -260,11 +301,48 @@ def _extract_target_count(message: str) -> int:
 def _extract_requirements(message: str) -> dict[str, Any]:
     lower = message.lower()
     target_count = _extract_target_count(message)
+    include_ecommerce = any(
+        k in message or k in lower
+        for k in (
+            "电商",
+            "亚马逊",
+            "amazon",
+            "ebay",
+            "etsy",
+            "shopify",
+            "shopee",
+            "lazada",
+            "平台卖家",
+            "marketplace",
+        )
+    )
+    from app.services.customs_buyer_discovery_service import infer_markets_from_text
+
+    customs_markets = infer_markets_from_text(message)
+    include_customs = bool(customs_markets) or any(
+        k in message or k in lower
+        for k in (
+            "海关",
+            "进口记录",
+            "提单",
+            "importyeti",
+            "customs",
+            "bill of lading",
+            "hs编码",
+            "hs code",
+            "hts",
+        )
+    )
+    if include_customs and not customs_markets:
+        customs_markets = ["us"]
     return {
         "require_website": True,
         "require_linkedin": ("领英" in message) or ("linkedin" in lower),
         "require_email": ("邮箱" in message) or ("email" in lower),
         "require_phone": ("电话" in message) or ("phone" in lower) or ("whatsapp" in lower),
+        "include_ecommerce": include_ecommerce,
+        "include_customs": include_customs,
+        "customs_markets": customs_markets,
         "target_count": target_count,
         "max_candidates": max(60, min(500, target_count * 4)),
         "max_search_pages": max(6, min(40, (target_count + 4) // 5)),
@@ -325,7 +403,7 @@ def _rule_parse_user_command(message: str) -> dict[str, Any]:
         "industry_keywords": products,
         "buyer_types": buyer_types,
         "company_type_rule": " ".join(buyer_types),
-        "source_engine": _extract_source_engine(message),
+        "source_engine": _extract_source_engine(message) or "dataforseo",
         "requirements": requirements,
         "search_config": {
             "expanded_keywords": _configured_product_search_terms(products) or products,
@@ -339,14 +417,30 @@ def _rule_parse_user_command(message: str) -> dict[str, Any]:
     }
 
 
-def _normalize_requirements(requirements: Any) -> dict[str, Any]:
+def _normalize_requirements(requirements: Any, message: str | None = None) -> dict[str, Any]:
     requirements = requirements if isinstance(requirements, dict) else {}
     target_count = _clamp_int(requirements.get("target_count"), 30, 5, 200)
+    from app.services.customs_buyer_discovery_service import normalize_customs_markets
+
+    include_ecommerce = bool(requirements.get("include_ecommerce", False))
+    customs_markets = normalize_customs_markets(requirements.get("customs_markets"))
+    include_customs = bool(requirements.get("include_customs", False)) or bool(customs_markets)
+    if message and (not include_ecommerce or not include_customs):
+        hinted = _extract_requirements(message)
+        include_ecommerce = include_ecommerce or bool(hinted.get("include_ecommerce"))
+        if not customs_markets:
+            customs_markets = normalize_customs_markets(hinted.get("customs_markets"))
+        include_customs = include_customs or bool(hinted.get("include_customs")) or bool(customs_markets)
+    if include_customs and not customs_markets:
+        customs_markets = ["us"]
     return {
         "require_website": bool(requirements.get("require_website", True)),
         "require_linkedin": bool(requirements.get("require_linkedin", False)),
         "require_email": bool(requirements.get("require_email", False)),
         "require_phone": bool(requirements.get("require_phone", False)),
+        "include_ecommerce": include_ecommerce,
+        "include_customs": include_customs,
+        "customs_markets": customs_markets,
         "target_count": target_count,
         "max_candidates": _clamp_int(requirements.get("max_candidates"), max(60, target_count * 4), 20, 500),
         "max_search_pages": _clamp_int(requirements.get("max_search_pages"), 12, 1, 80),
@@ -395,8 +489,8 @@ def _normalize_llm_result(message: str, llm_result: dict[str, Any]) -> dict[str,
         "industry_keywords": industry_keywords,
         "buyer_types": buyer_types,
         "company_type_rule": " ".join(buyer_types),
-        "source_engine": str(llm_result.get("source_engine") or "brightdata").strip().lower(),
-        "requirements": _normalize_requirements(llm_result.get("requirements")),
+        "source_engine": str(llm_result.get("source_engine") or "dataforseo").strip().lower(),
+        "requirements": _normalize_requirements(llm_result.get("requirements"), message=message),
         "search_config": search_config,
         "keyword": keyword,
         "parse_mode": "llm",
@@ -421,6 +515,9 @@ def _default_requirements() -> dict[str, Any]:
         "require_linkedin": False,
         "require_email": False,
         "require_phone": False,
+        "include_ecommerce": False,
+        "include_customs": False,
+        "customs_markets": [],
         "target_count": 30,
         "max_candidates": 120,
         "max_search_pages": 12,
@@ -486,6 +583,7 @@ def _update_task_progress(
 
 
 def _create_discovery_task(db: Session, parsed: dict[str, Any]) -> DiscoveryTask:
+    parsed = _apply_enterprise_discovery_defaults(db, parsed)
     task = DiscoveryTask(
         keyword=parsed["keyword"],
         country=parsed["country"],
@@ -504,16 +602,22 @@ def _create_discovery_task(db: Session, parsed: dict[str, Any]) -> DiscoveryTask
     return task
 
 
-def _run_discovery_task(task_id: int, parsed: dict[str, Any]) -> None:
-    db = SessionLocal()
+def _run_discovery_task(
+    task_id: int,
+    parsed: dict[str, Any],
+    company_code: str | None = None,
+) -> None:
+    db = _open_task_session(company_code or parsed.get("company_code"))
     try:
+        parsed = _apply_enterprise_discovery_defaults(db, parsed)
+        eng = parsed.get("source_engine") or "dataforseo"
         _update_task_progress(
             db=db,
             task_id=task_id,
             status="running",
             current_step="preparing",
             progress_percent=5,
-            latest_message="正在准备海外买家搜索任务",
+            latest_message=f"正在准备海外买家搜索任务（引擎 {eng}）",
         )
         _update_task_progress(
             db=db,
@@ -521,14 +625,14 @@ def _run_discovery_task(task_id: int, parsed: dict[str, Any]) -> None:
             status="running",
             current_step="searching",
             progress_percent=20,
-            latest_message="正在搜索并审核海外买家独立站",
+            latest_message=f"正在通过 {eng} 搜索并审核海外买家独立站",
         )
 
         result = discover_customers_by_keyword(
             db=db,
             keyword=parsed["keyword"],
             country=parsed.get("country"),
-            source_engine=parsed.get("source_engine", "brightdata"),
+            source_engine=eng,
             requirements=parsed.get("requirements", {}),
             existing_task_id=task_id,
             parsed_config=parsed,
@@ -543,7 +647,7 @@ def _run_discovery_task(task_id: int, parsed: dict[str, Any]) -> None:
         total_found = max(
             int(getattr(task, "total_found", 0) or 0),
             int((result or {}).get("total_found", 0) or 0),
-            int((result or {}).get("discovered_websites", 0) or 0),
+            int((result or {}).get("trade_discovered_websites", 0) or 0),
         )
         total_parsed = max(
             int(getattr(task, "total_parsed", 0) or 0),
@@ -600,8 +704,12 @@ def submit_agent_command(
     if parsed["intent"] != "discover_customers":
         raise ValueError("当前仅支持 discover_customers 指令")
 
+    company_code = (get_company_code() or "").strip()
+    if company_code:
+        parsed = {**parsed, "company_code": company_code}
+
     task = _create_discovery_task(db=db, parsed=parsed)
-    background_tasks.add_task(_run_discovery_task, task.id, parsed)
+    background_tasks.add_task(_run_discovery_task, task.id, parsed, company_code)
 
     return {
         "message": "指令解析成功，任务已创建",
@@ -617,7 +725,7 @@ def submit_agent_command(
 
 
 def get_discovery_task_summary(db: Session) -> dict[str, Any]:
-    base_query = db.query(DiscoveryTask).filter(DiscoveryTask.is_archived.is_(False))
+    base_query = db.query(DiscoveryTask).filter(DiscoveryTask.is_archived == 0)
 
     total = base_query.count()
     queued = base_query.filter(DiscoveryTask.status == "queued").count()
@@ -640,7 +748,7 @@ def get_discovery_task_list(
     page_size: int = 20,
     status: str | None = None,
 ) -> dict[str, Any]:
-    query = db.query(DiscoveryTask).filter(DiscoveryTask.is_archived.is_(False))
+    query = db.query(DiscoveryTask).filter(DiscoveryTask.is_archived == 0)
 
     if status:
         query = query.filter(DiscoveryTask.status == status)
@@ -668,27 +776,53 @@ def get_discovery_task_list(
 
 
 
+def _website_has_contact(row: DiscoveredWebsite) -> bool:
+    return bool(
+        (getattr(row, "contact_email", None) or "").strip()
+        or (getattr(row, "contact_phone", None) or "").strip()
+        or (getattr(row, "contact_whatsapp", None) or "").strip()
+    )
+
+
+def _serialize_discovered_company(row: DiscoveredWebsite) -> dict[str, Any]:
+    email = (getattr(row, "contact_email", None) or "").strip() or None
+    phone = (getattr(row, "contact_phone", None) or "").strip() or None
+    whatsapp = (getattr(row, "contact_whatsapp", None) or "").strip() or None
+    return {
+        "id": row.id,
+        "domain": getattr(row, "domain", "") or "",
+        "title": getattr(row, "title", "") or "",
+        "candidate_url": getattr(row, "candidate_url", "") or "",
+        "is_selected": int(getattr(row, "is_selected", 0) or 0),
+        "confidence_score": int(getattr(row, "confidence_score", 0) or 0),
+        "contact_email": email,
+        "contact_phone": phone,
+        "contact_whatsapp": whatsapp,
+        "has_contact": bool(email or phone or whatsapp),
+        "created_at": str(getattr(row, "created_at", "") or ""),
+    }
+
+
 def _get_recent_discovered_companies(db: Session, task_id: int, limit: int = 20) -> list[dict[str, Any]]:
     rows = (
         db.query(DiscoveredWebsite)
         .filter(DiscoveredWebsite.task_id == task_id)
         .order_by(DiscoveredWebsite.id.desc())
-        .limit(limit)
+        .limit(max(limit * 3, 60))
         .all()
     )
 
-    result: list[dict[str, Any]] = []
-    for row in rows:
-        result.append({
-            "id": row.id,
-            "domain": getattr(row, "domain", "") or "",
-            "title": getattr(row, "title", "") or "",
-            "candidate_url": getattr(row, "candidate_url", "") or "",
-            "is_selected": int(getattr(row, "is_selected", 0) or 0),
-            "confidence_score": int(getattr(row, "confidence_score", 0) or 0),
-            "created_at": str(getattr(row, "created_at", "") or ""),
-        })
-    return result
+    # Prefer selected + reachable contact first for chat delivery.
+    rows_sorted = sorted(
+        rows,
+        key=lambda r: (
+            0 if _website_has_contact(r) else 1,
+            0 if int(getattr(r, "is_selected", 0) or 0) == 1 else 1,
+            -int(getattr(r, "confidence_score", 0) or 0),
+            -int(getattr(r, "id", 0) or 0),
+        ),
+    )
+    return [_serialize_discovered_company(row) for row in rows_sorted[:limit]]
 
 
 def get_discovery_task_detail(db: Session, task_id: int) -> dict[str, Any]:
@@ -696,7 +830,7 @@ def get_discovery_task_detail(db: Session, task_id: int) -> dict[str, Any]:
         db.query(DiscoveryTask)
         .filter(
             DiscoveryTask.id == task_id,
-            DiscoveryTask.is_archived.is_(False),
+            DiscoveryTask.is_archived == 0,
         )
         .first()
     )
@@ -717,16 +851,23 @@ def get_discovery_task_detail(db: Session, task_id: int) -> dict[str, Any]:
         .count()
     )
 
+    companies = _get_recent_discovered_companies(
+        db=db,
+        task_id=task_id,
+        limit=30,
+    )
+    contact_leads = [c for c in companies if c.get("has_contact")]
+
     data = _serialize_discovery_task(task)
     data["total_found"] = max(int(data.get("total_found") or 0), discovered_count)
     data["total_parsed"] = max(int(data.get("total_parsed") or 0), selected_count)
-    data["recent_discovered_companies"] = _get_recent_discovered_companies(
-        db=db,
-        task_id=task_id,
-        limit=20,
-    )
+    data["recent_discovered_companies"] = companies
+    data["contact_leads"] = contact_leads
+    data["contact_lead_count"] = len(contact_leads)
     if discovered_count and not data.get("latest_message"):
-        data["latest_message"] = f"候选站累计 {discovered_count} 个"
+        data["latest_message"] = (
+            f"候选站累计 {discovered_count} 个，可联系 {len(contact_leads)} 家"
+        )
     return data
 
 
@@ -740,7 +881,7 @@ def force_fail_discovery_task(db: Session, task_id: int, reason: str | None = No
         db.query(DiscoveryTask)
         .filter(
             DiscoveryTask.id == task_id,
-            DiscoveryTask.is_archived.is_(False),
+            DiscoveryTask.is_archived == 0,
         )
         .first()
     )
@@ -775,7 +916,7 @@ def delete_discovery_task(db: Session, task_id: int) -> dict[str, Any]:
         db.query(DiscoveryTask)
         .filter(
             DiscoveryTask.id == task_id,
-            DiscoveryTask.is_archived.is_(False),
+            DiscoveryTask.is_archived == 0,
         )
         .first()
     )
@@ -805,7 +946,7 @@ def retry_discovery_task(
         db.query(DiscoveryTask)
         .filter(
             DiscoveryTask.id == task_id,
-            DiscoveryTask.is_archived.is_(False),
+            DiscoveryTask.is_archived == 0,
         )
         .first()
     )
@@ -826,14 +967,19 @@ def retry_discovery_task(
     task.total_built = 0
     db.commit()
 
-    parsed = {
-        "keyword": task.keyword,
-        "country": task.country,
-        "source_engine": task.source_engine or "brightdata",
-        "requirements": _default_requirements(),
-    }
+    company_code = (get_company_code() or "").strip()
+    parsed = _apply_enterprise_discovery_defaults(
+        db,
+        {
+            "keyword": task.keyword,
+            "country": task.country,
+            "source_engine": task.source_engine or "",
+            "requirements": _default_requirements(),
+            "company_code": company_code,
+        },
+    )
 
-    background_tasks.add_task(_run_discovery_task, task.id, parsed)
+    background_tasks.add_task(_run_discovery_task, task.id, parsed, company_code)
 
     return {
         "task_id": task.id,

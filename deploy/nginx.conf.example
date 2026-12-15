@@ -2,7 +2,7 @@ server {
     listen 80;
     server_name tradeos.example.com;
 
-    root /opt/chanzi-tradeos/frontend;
+    root /opt/hx-tradeos/frontend;
     index index.html;
 
     location / {

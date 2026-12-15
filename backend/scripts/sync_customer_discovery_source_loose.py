@@ -33,31 +33,31 @@ conn = pymysql.connect(
 )
 
 with conn.cursor(pymysql.cursors.DictCursor) as cur:
-    # 遍历 discovered_websites
-    cur.execute("SELECT id, domain, candidate_url, task_id FROM discovered_websites")
+    # 遍历 trade_discovered_websites
+    cur.execute("SELECT id, domain, candidate_url, task_id FROM trade_discovered_websites")
     dw_rows = cur.fetchall()
 
-    print(f"total discovered_websites = {len(dw_rows)}")
+    print(f"total trade_discovered_websites = {len(dw_rows)}")
 
     updated_count = 0
     for dw in dw_rows:
         norm_dw = normalize_url(dw['domain'])
         norm_url = normalize_url(dw['candidate_url'])
 
-        # 匹配 customers
+        # 匹配 trade_customers
         cur.execute("""
-            SELECT id, website FROM customers
+            SELECT id, website FROM trade_customers
             WHERE website IS NOT NULL AND (discovery_task_id IS NULL OR discovery_task_id = 0)
         """)
         for c in cur.fetchall():
             norm_c = normalize_url(c['website'])
             if norm_dw in norm_c or norm_url in norm_c:
                 # 获取 task info
-                cur.execute("SELECT created_by_user_id, created_by_user_name, keyword FROM discovery_tasks WHERE id=%s", (dw['task_id'],))
+                cur.execute("SELECT created_by_user_id, created_by_user_name, keyword FROM trade_discovery_tasks WHERE id=%s", (dw['task_id'],))
                 task = cur.fetchone()
                 if task:
                     cur.execute("""
-                        UPDATE customers
+                        UPDATE trade_customers
                         SET discovery_task_id=%s,
                             discovery_task_keyword=%s,
                             discovery_task_user_id=%s,
@@ -66,6 +66,6 @@ with conn.cursor(pymysql.cursors.DictCursor) as cur:
                     """, (dw['task_id'], task['keyword'], task['created_by_user_id'], task['created_by_user_name'], c['id']))
                     updated_count += 1
 
-    print("total customers updated =", updated_count)
+    print("total trade_customers updated =", updated_count)
 
 conn.close()

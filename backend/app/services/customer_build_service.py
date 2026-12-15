@@ -468,6 +468,14 @@ def build_customer_payload_from_company(company: CompanyProfile) -> dict:
 def create_or_update_customer(db: Session, customer: Customer | None, parsed: dict) -> Customer:
     if customer is None:
         customer = Customer()
+        try:
+            from app.core.tenant import current_tenant_company
+
+            company = current_tenant_company()
+            if company and not getattr(customer, "tenant_company_code", None):
+                customer.tenant_company_code = company
+        except Exception:
+            pass
 
     for key, value in parsed.items():
         setattr(customer, key, value)

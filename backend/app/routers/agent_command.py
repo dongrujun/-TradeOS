@@ -96,7 +96,7 @@ def _attach_discovery_task_user(db: Session, result: dict, user: dict):
         db.execute(
             text(
                 """
-                UPDATE discovery_tasks
+                UPDATE trade_discovery_tasks
                 SET created_by_user_id = :user_id,
                     created_by_user_name = :user_name
                 WHERE id = :task_id

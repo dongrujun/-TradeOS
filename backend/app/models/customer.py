@@ -12,7 +12,7 @@ from app.core.database import Base
 
 
 class Customer(Base):
-    __tablename__ = "customers"
+    __tablename__ = "trade_customers"
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     company_profile_id = Column(BigInteger, nullable=True, index=True)
@@ -74,6 +74,9 @@ class Customer(Base):
     status = Column(String(50), nullable=True, default="new", index=True)
     priority = Column(String(50), nullable=True, default="normal")
     tags = Column(JSON, nullable=True)
+
+    # ERP 嵌入企业隔离：来自换票 companyCode；NULL/空为历史未打标数据
+    tenant_company_code = Column(String(64), nullable=True, index=True)
 
     owner_id = Column(String(64), nullable=True, index=True)
     owner_name = Column(String(100), nullable=True, index=True)

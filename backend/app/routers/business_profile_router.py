@@ -195,7 +195,7 @@ Return JSON only: {{"subject":"...","body":"..."}}.
 
 Strict rules:
 1. Write in {language}.
-2. Use only facts in the company knowledge base. Never invent prices, certifications, customers, capacity, delivery time, guarantees, or product functions.
+2. Use only facts in the company knowledge base. Never invent prices, certifications, trade_customers, capacity, delivery time, guarantees, or product functions.
 3. Tone: {tone}.
 4. Make the message specific to the selected product, target market, and customer type.
 5. Keep it concise and natural. Avoid empty praise and exaggerated claims.
@@ -212,7 +212,7 @@ Selected product: {product.get('name')}
 Product category: {product.get('category')}
 Product description: {product.get('description')}
 Applications: {'; '.join(product.get('applications') or [])}
-Target customers: {'; '.join(product.get('customer_types') or [])}
+Target trade_customers: {'; '.join(product.get('customer_types') or [])}
 Problems solved: {'; '.join(product.get('problems_solved') or [])}
 Verified product strengths: {'; '.join(product.get('strengths') or [])}
 Product certifications: {'; '.join(product.get('certifications') or [])}

@@ -33,13 +33,9 @@ def safe_int(value: Any, default: int = 0) -> int:
 
 
 def get_dataforseo_auth() -> tuple[str, str]:
-    login = os.getenv("DATAFORSEO_LOGIN", "").strip()
-    password = os.getenv("DATAFORSEO_PASSWORD", "").strip()
+    from app.services.platform_serp_credentials import get_dataforseo_auth as _auth
 
-    if not login or not password:
-        raise ValueError("DATAFORSEO_LOGIN or DATAFORSEO_PASSWORD is missing")
-
-    return login, password
+    return _auth()
 
 
 def post_dataforseo(path: str, task: dict[str, Any]) -> dict[str, Any]:

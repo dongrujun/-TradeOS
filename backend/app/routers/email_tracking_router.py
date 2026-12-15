@@ -2,7 +2,7 @@
 [FILE ROLE NOTE] 邮件追踪路由
 功能: 负责像素打开追踪、open 事件写入等逻辑。邮件“已打开几次/首次打开/最后打开”依赖它。
 调用方: 邮件 tracking pixel、任务事件时间轴
-依赖: 依赖 email_events、outreach_tasks
+依赖: 依赖 trade_email_events、trade_outreach_tasks
 删除建议: 不能删；打开追踪会失效
 """
 import base64
@@ -31,13 +31,13 @@ def track_email_open(
         row = db.execute(
             text(
                 """
-                SELECT
+                SELECT TOP 1
                     id,
                     customer_id,
                     COALESCE(open_count, 0) AS open_count
-                FROM outreach_tasks
+                FROM trade_outreach_tasks
                 WHERE open_track_token = :token
-                LIMIT 1
+                
                 """
             ),
             {"token": token},
@@ -50,14 +50,14 @@ def track_email_open(
             db.execute(
                 text(
                     """
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET
                         open_count = COALESCE(open_count, 0) + 1,
                         read_status = 'opened',
-                        read_at = COALESCE(read_at, NOW()),
-                        first_opened_at = COALESCE(first_opened_at, NOW()),
-                        last_opened_at = NOW(),
-                        updated_at = NOW()
+                        read_at = COALESCE(read_at, GETDATE()),
+                        first_opened_at = COALESCE(first_opened_at, GETDATE()),
+                        last_opened_at = GETDATE(),
+                        updated_at = GETDATE()
                     WHERE id = :task_id
                     """
                 ),
@@ -74,7 +74,7 @@ def track_email_open(
             db.execute(
                 text(
                     """
-                    INSERT INTO email_events (
+                    INSERT INTO trade_email_events (
                         outreach_task_id,
                         customer_id,
                         event_type,
@@ -89,9 +89,9 @@ def track_email_open(
                         'opened',
                         :event_value,
                         'tracking_pixel',
-                        NOW(),
+                        GETDATE(),
                         :raw_payload,
-                        NOW()
+                        GETDATE()
                     )
                     """
                 ),

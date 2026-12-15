@@ -20,7 +20,7 @@ def main() -> None:
     db = SessionLocal()
     try:
         existing = db.execute(
-            text("SELECT id FROM app_users WHERE username = :username LIMIT 1"),
+            text("SELECT TOP 1 id FROM trade_app_users WHERE username = :username "),
             {"username": args.username},
         ).scalar()
 
@@ -34,7 +34,7 @@ def main() -> None:
             db.execute(
                 text(
                     """
-                    UPDATE app_users
+                    UPDATE trade_app_users
                     SET display_name = :display_name,
                         password_hash = :password_hash,
                         role = 'admin',
@@ -49,7 +49,7 @@ def main() -> None:
             db.execute(
                 text(
                     """
-                    INSERT INTO app_users
+                    INSERT INTO trade_app_users
                     (username, display_name, password_hash, role, status)
                     VALUES
                     (:username, :display_name, :password_hash, 'admin', 'active')

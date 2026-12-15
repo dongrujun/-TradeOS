@@ -27,18 +27,18 @@ def table_columns(table):
         cur.execute("""
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = %s
         """, (table,))
         return {r[0] for r in cur.fetchall()}
 
-customer_cols = table_columns("customers")
+customer_cols = table_columns("trade_customers")
 
 call_col = "call_count" if "call_count" in customer_cols else None
 wechat_col = "wechat_count" if "wechat_count" in customer_cols else None
 
 if not call_col and not wechat_col:
-    print("customers 表里没有 call_count / wechat_count，无法回填")
+    print("trade_customers 表里没有 call_count / wechat_count，无法回填")
     raise SystemExit(0)
 
 select_fields = ["id", "company_name"]
@@ -56,12 +56,12 @@ if wechat_col:
 with conn.cursor(pymysql.cursors.DictCursor) as cur:
     cur.execute(f"""
         SELECT {", ".join(select_fields)}
-        FROM customers
+        FROM trade_customers
         WHERE
           {call_col if call_col else "0"} > 0
           {"OR " + wechat_col + " > 0" if wechat_col else ""}
     """)
-    customers = cur.fetchall()
+    trade_customers = cur.fetchall()
 
 def find_user(customer):
     owner_id = customer.get("owner_id")
@@ -72,11 +72,11 @@ def find_user(customer):
     with conn.cursor(pymysql.cursors.DictCursor) as cur:
         if owner_id:
             cur.execute("""
-                SELECT id, username, display_name, role, status
-                FROM app_users
+                SELECT TOP 1 id, username, display_name, role, status
+                FROM trade_app_users
                 WHERE id = %s
                   AND COALESCE(status, 'active') <> 'deleted'
-                LIMIT 1
+                
             """, (owner_id,))
             row = cur.fetchone()
             if row:
@@ -84,11 +84,11 @@ def find_user(customer):
 
         if owner_name:
             cur.execute("""
-                SELECT id, username, display_name, role, status
-                FROM app_users
+                SELECT TOP 1 id, username, display_name, role, status
+                FROM trade_app_users
                 WHERE (display_name = %s OR username = %s)
                   AND COALESCE(status, 'active') <> 'deleted'
-                LIMIT 1
+                
             """, (owner_name, owner_name))
             row = cur.fetchone()
             if row:
@@ -96,11 +96,11 @@ def find_user(customer):
 
         if last_uid:
             cur.execute("""
-                SELECT id, username, display_name, role, status
-                FROM app_users
+                SELECT TOP 1 id, username, display_name, role, status
+                FROM trade_app_users
                 WHERE id = %s
                   AND COALESCE(status, 'active') <> 'deleted'
-                LIMIT 1
+                
             """, (last_uid,))
             row = cur.fetchone()
             if row:
@@ -108,11 +108,11 @@ def find_user(customer):
 
         if last_name:
             cur.execute("""
-                SELECT id, username, display_name, role, status
-                FROM app_users
+                SELECT TOP 1 id, username, display_name, role, status
+                FROM trade_app_users
                 WHERE (display_name = %s OR username = %s)
                   AND COALESCE(status, 'active') <> 'deleted'
-                LIMIT 1
+                
             """, (last_name, last_name))
             row = cur.fetchone()
             if row:
@@ -124,7 +124,7 @@ def existing_count(customer_id, action_type):
     with conn.cursor() as cur:
         cur.execute("""
             SELECT COUNT(*)
-            FROM user_action_logs
+            FROM trade_user_action_logs
             WHERE customer_id = %s
               AND action_type = %s
         """, (customer_id, action_type))
@@ -133,10 +133,10 @@ def existing_count(customer_id, action_type):
 def insert_log(user, customer_id, action_type, result, remark):
     with conn.cursor() as cur:
         cur.execute("""
-            INSERT INTO user_action_logs
+            INSERT INTO trade_user_action_logs
               (user_id, user_name, action_type, action_target, target_id, customer_id, action_result, remark, created_at)
             VALUES
-              (%s, %s, %s, 'customer', %s, %s, %s, %s, NOW())
+              (%s, %s, %s, 'customer', %s, %s, %s, %s, GETDATE())
         """, (
             user["id"],
             user["display_name"] or user["username"],
@@ -151,7 +151,7 @@ inserted_phone = 0
 inserted_wechat = 0
 skipped = []
 
-for c in customers:
+for c in trade_customers:
     customer_id = int(c["id"])
     user = find_user(c)
 

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 import io
 import json
 from typing import Literal, Optional, List, Set
-from sqlalchemy import text, bindparam
+from sqlalchemy import text, bindparam, cast, Date
 
 from app.core.database import get_db
 from app.models.customer import Customer
@@ -56,7 +56,7 @@ def get_table_columns(db: Session, table_name: str) -> Set[str]:
             """
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -217,7 +217,7 @@ def list_customers(
 @router.get("/daily-groups")
 def get_customer_daily_groups(db: Session = Depends(get_db)):
     try:
-        date_expr = func.date(Customer.created_at)
+        date_expr = cast(Customer.created_at, Date)
 
         rows = (
             db.query(
@@ -266,10 +266,10 @@ def get_customer_daily_groups(db: Session = Depends(get_db)):
 @router.get("/owner-options")
 def get_customer_owner_options(db: Session = Depends(get_db)):
     try:
-        columns = get_table_columns(db, "customers")
+        columns = get_table_columns(db, "trade_customers")
         if "owner_name" not in columns:
             return {"success": True, "data": {"owners": []}, "message": "负责人字段尚未初始化"}
-        rows = db.execute(text("SELECT DISTINCT owner_name FROM customers WHERE COALESCE(owner_name, '') <> '' ORDER BY owner_name ASC")).fetchall()
+        rows = db.execute(text("SELECT DISTINCT owner_name FROM trade_customers WHERE COALESCE(owner_name, '') <> '' ORDER BY owner_name ASC")).fetchall()
         owners = [str(row[0] or '').strip() for row in rows if str(row[0] or '').strip()]
         return {"success": True, "data": {"owners": owners}, "message": "负责人选项获取成功"}
     except Exception as e:
@@ -283,7 +283,7 @@ def assign_owner_to_customers(payload: CustomerAssignOwnerRequest, db: Session =
         if not customer_ids:
             raise HTTPException(status_code=400, detail="customer_ids 不能为空")
 
-        customer_columns = get_table_columns(db, "customers")
+        customer_columns = get_table_columns(db, "trade_customers")
         if not {"owner_name", "owner_id", "assigned_at", "assigned_by"}.issubset(customer_columns):
             raise HTTPException(status_code=400, detail="请先执行 v5 负责人字段 SQL 补丁")
 
@@ -294,28 +294,28 @@ def assign_owner_to_customers(payload: CustomerAssignOwnerRequest, db: Session =
         db.execute(
             text(
                 """
-                UPDATE customers
+                UPDATE trade_customers
                 SET owner_name = :owner_name,
                     owner_id = :owner_id,
                     assigned_by = :assigned_by,
-                    assigned_at = CASE WHEN :owner_name IS NULL THEN NULL ELSE NOW() END,
-                    updated_at = NOW()
+                    assigned_at = CASE WHEN :owner_name IS NULL THEN NULL ELSE GETDATE() END,
+                    updated_at = GETDATE()
                 WHERE id IN :customer_ids
                 """
             ).bindparams(bindparam("customer_ids", expanding=True)),
             {"owner_name": owner_name, "owner_id": owner_id, "assigned_by": assigned_by, "customer_ids": customer_ids},
         )
 
-        task_columns = get_table_columns(db, "outreach_tasks")
+        task_columns = get_table_columns(db, "trade_outreach_tasks")
         if payload.sync_tasks and {"assigned_to_name", "assigned_to_user_id", "updated_by"}.issubset(task_columns):
             db.execute(
                 text(
                     """
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET assigned_to_name = :owner_name,
                         assigned_to_user_id = :owner_id,
                         updated_by = :assigned_by,
-                        updated_at = NOW()
+                        updated_at = GETDATE()
                     WHERE customer_id IN :customer_ids
                     """
                 ).bindparams(bindparam("customer_ids", expanding=True)),

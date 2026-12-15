@@ -2,7 +2,7 @@
 [FILE ROLE NOTE] 客户更新与快捷动作路由
 功能: 负责客户 quick action、标签/电话/微信类更新入口。客户详情抽屉里的标记动作通常走这里。
 调用方: 客户抽屉、客户池快捷动作
-依赖: 依赖 database，通常会更新 customers 与 customer_interactions
+依赖: 依赖 database，通常会更新 trade_customers 与 trade_customer_interactions
 删除建议: 不能删；客户推进动作会失效
 """
 from typing import Optional, Set, Dict, Any
@@ -42,7 +42,7 @@ def get_table_columns(db: Session, table_name: str) -> Set[str]:
             """
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -83,12 +83,12 @@ def build_update_payload(payload: CustomerUpdateRequest, columns: Set[str]) -> D
 
 
 def do_update_customer(customer_id: int, payload: CustomerUpdateRequest, db: Session):
-    columns = get_table_columns(db, "customers")
+    columns = get_table_columns(db, "trade_customers")
     if not columns:
-        raise HTTPException(status_code=500, detail="customers 表不存在或无法读取字段")
+        raise HTTPException(status_code=500, detail="trade_customers 表不存在或无法读取字段")
 
     exists = db.execute(
-        text("SELECT id FROM customers WHERE id = :id LIMIT 1"),
+        text("SELECT TOP 1 id FROM trade_customers WHERE id = :id "),
         {"id": customer_id},
     ).fetchone()
 
@@ -104,13 +104,13 @@ def do_update_customer(customer_id: int, payload: CustomerUpdateRequest, db: Ses
 
     for key, value in update_data.items():
         if value == "__NOW__":
-            set_clauses.append(f"{key} = NOW()")
+            set_clauses.append(f"{key} = GETDATE()")
         else:
             set_clauses.append(f"{key} = :{key}")
             params[key] = value
 
     sql = f"""
-        UPDATE customers
+        UPDATE trade_customers
         SET {', '.join(set_clauses)}
         WHERE id = :id
     """

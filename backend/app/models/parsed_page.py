@@ -1,14 +1,13 @@
-from sqlalchemy import Column, BigInteger, String, Text, DateTime, ForeignKey
-from sqlalchemy.dialects.mysql import JSON
+from sqlalchemy import Column, BigInteger, String, Text, DateTime, ForeignKey, JSON
 from sqlalchemy.sql import func
 from app.core.database import Base
 
 
 class ParsedPage(Base):
-    __tablename__ = "parsed_pages"
+    __tablename__ = "trade_parsed_pages"
 
     id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
-    raw_page_id = Column(BigInteger, ForeignKey("raw_pages.id"), nullable=False, index=True)
+    raw_page_id = Column(BigInteger, ForeignKey("trade_raw_pages.id"), nullable=False, index=True)
     page_type = Column(String(50), nullable=True)
     title = Column(String(500), nullable=True)
     meta_description = Column(Text, nullable=True)

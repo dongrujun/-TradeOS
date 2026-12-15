@@ -438,7 +438,15 @@ def _extract_address(text: str) -> tuple[str | None, str | None]:
     return None, None
 
 
-async def _extract_contacts_with_ai(ai_client, clean_text: str) -> list[dict[str, Any]]:
+def _resolve_ai_model(ai_model: str | None = None) -> str:
+    return (
+        (ai_model or "").strip()
+        or os.getenv("DEEPSEEK_MODEL", "deepseek-v4-flash")
+        or "deepseek-v4-flash"
+    )
+
+
+async def _extract_contacts_with_ai(ai_client, clean_text: str, ai_model: str | None = None) -> list[dict[str, Any]]:
     if ai_client is None:
         return []
 
@@ -460,7 +468,7 @@ async def _extract_contacts_with_ai(ai_client, clean_text: str) -> list[dict[str
 }}
 """
     resp = await ai_client.chat.completions.create(
-        model=os.getenv("DEEPSEEK_MODEL", "deepseek-v4-flash"),
+        model=_resolve_ai_model(ai_model),
         temperature=0.2,
         messages=[
             {"role": "system", "content": "You are a structured contact extraction engine."},
@@ -478,6 +486,7 @@ async def _bind_contacts_to_phones_with_ai(
     clean_text: str,
     contacts: list[dict[str, Any]],
     phones: list[dict[str, Any]],
+    ai_model: str | None = None,
 ) -> list[dict[str, Any]]:
     if ai_client is None or not phones:
         return phones
@@ -513,7 +522,7 @@ async def _bind_contacts_to_phones_with_ai(
 3. 找不到对应关系就保留 contact_name 为空，is_personal = false
 """
     resp = await ai_client.chat.completions.create(
-        model=os.getenv("DEEPSEEK_MODEL", "deepseek-v4-flash"),
+        model=_resolve_ai_model(ai_model),
         temperature=0.1,
         messages=[
             {"role": "system", "content": "You are a structured contact-phone binding engine."},
@@ -559,6 +568,7 @@ async def _extract_business_with_ai(
     company_name: str | None,
     emails: list[dict[str, Any]],
     phones: list[dict[str, Any]],
+    ai_model: str | None = None,
 ) -> dict[str, Any]:
     if ai_client is None:
         return {
@@ -590,7 +600,7 @@ async def _extract_business_with_ai(
 }}
 """
     resp = await ai_client.chat.completions.create(
-        model=os.getenv("DEEPSEEK_MODEL", "deepseek-v4-flash"),
+        model=_resolve_ai_model(ai_model),
         temperature=0.2,
         messages=[
             {"role": "system", "content": "You are a structured B2B enrichment engine."},
@@ -602,7 +612,7 @@ async def _extract_business_with_ai(
     return json.loads(content)
 
 
-async def _parse_html_async(html: str, url: str, ai_client=None) -> dict[str, Any]:
+async def _parse_html_async(html: str, url: str, ai_client=None, ai_model: str | None = None) -> dict[str, Any]:
     soup = BeautifulSoup(html or "", "html.parser")
     title, meta_description = _extract_title_and_meta(html)
 
@@ -622,13 +632,14 @@ async def _parse_html_async(html: str, url: str, ai_client=None) -> dict[str, An
     primary_email = next((x["email"] for x in emails if x["is_primary"]), None)
 
     phones = _build_phone_objects(clean_text)
-    contacts = await _extract_contacts_with_ai(ai_client, clean_text)
+    contacts = await _extract_contacts_with_ai(ai_client, clean_text, ai_model=ai_model)
 
     phones = await _bind_contacts_to_phones_with_ai(
         ai_client=ai_client,
         clean_text=clean_text,
         contacts=contacts,
         phones=phones,
+        ai_model=ai_model,
     )
     phones.sort(key=lambda x: (x["priority"], x["number"]))
     primary_phone = phones[0]["number"] if phones else None
@@ -639,6 +650,7 @@ async def _parse_html_async(html: str, url: str, ai_client=None) -> dict[str, An
         company_name=company_name,
         emails=emails,
         phones=phones,
+        ai_model=ai_model,
     )
 
     industry = ai_result.get("industry")
@@ -681,13 +693,15 @@ async def _parse_html_async(html: str, url: str, ai_client=None) -> dict[str, An
     }
 
 
-def parse_raw_page_and_save(db: Session, raw_page_id: int, ai_client=None) -> dict:
+def parse_raw_page_and_save(db: Session, raw_page_id: int, ai_client=None, ai_model: str | None = None) -> dict:
     raw_page = db.query(RawPage).filter(RawPage.id == raw_page_id).first()
     if not raw_page:
         raise ValueError("Raw page not found")
 
     html = raw_page.raw_html or ""
-    parsed = asyncio.run(_parse_html_async(html=html, url=raw_page.url, ai_client=ai_client))
+    parsed = asyncio.run(
+        _parse_html_async(html=html, url=raw_page.url, ai_client=ai_client, ai_model=ai_model)
+    )
 
     parsed_page = ParsedPage(
         raw_page_id=raw_page.id,

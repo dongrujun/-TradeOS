@@ -548,14 +548,6 @@ def ai_enrich_company_profile(
     model: str | None = None,
     save: bool = True,
 ) -> dict[str, Any]:
-    if OpenAI is None:
-        raise RuntimeError("openai package is not installed")
-
-    api_key = settings.DEEPSEEK_API_KEY
-    if not api_key:
-        raise RuntimeError("DEEPSEEK_API_KEY is not set")
-    model = model or settings.DEEPSEEK_MODEL
-
     company = (
         db.query(CompanyProfile)
         .filter(CompanyProfile.id == company_profile_id)
@@ -564,24 +556,45 @@ def ai_enrich_company_profile(
     if not company:
         raise ValueError(f"company_profile not found: {company_profile_id}")
 
-    client = OpenAI(
-        api_key=api_key,
-        base_url=settings.DEEPSEEK_BASE_URL,
-    )
-
     user_prompt = _build_user_prompt(company=company, keyword=keyword)
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_prompt},
+    ]
 
-    resp = client.chat.completions.create(
-        model=model,
-        temperature=0.2,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
-        ],
-        response_format={"type": "json_object"},
-    )
+    content = ""
+    try:
+        from app.services.erp_llm import resolve_llm_endpoint, chat_completions as erp_chat
 
-    content = resp.choices[0].message.content or ""
+        erp = resolve_llm_endpoint()
+    except Exception:
+        erp = None
+
+    if erp:
+        raw = erp_chat(messages=messages, temperature=0.2)
+        choices = raw.get("choices") or []
+        if not choices:
+            raise ValueError("ERP LLM 返回 choices 为空")
+        content = (choices[0].get("message") or {}).get("content") or ""
+    else:
+        if OpenAI is None:
+            raise RuntimeError("openai package is not installed")
+        api_key = settings.DEEPSEEK_API_KEY
+        if not api_key:
+            raise RuntimeError("DEEPSEEK_API_KEY is not set（或从 ERP 客户增长菜单进入）")
+        model = model or settings.DEEPSEEK_MODEL
+        client = OpenAI(
+            api_key=api_key,
+            base_url=settings.DEEPSEEK_BASE_URL,
+        )
+        resp = client.chat.completions.create(
+            model=model,
+            temperature=0.2,
+            messages=messages,
+            response_format={"type": "json_object"},
+        )
+        content = resp.choices[0].message.content or ""
+
     data = _safe_json_loads(content)
 
     if not isinstance(data, dict):

@@ -202,7 +202,7 @@ def _summarize_shipments(items: list[dict[str, Any]]) -> dict[str, Any]:
 
 def get_customer_for_trade_bol(db: Session, customer_id: int) -> dict[str, Any]:
     row = db.execute(text("""
-        SELECT
+        SELECT TOP 1
           id,
           company_name,
           customs_query_name,
@@ -210,9 +210,9 @@ def get_customer_for_trade_bol(db: Session, customer_id: int) -> dict[str, Any]:
           company_name_confidence,
           domain,
           website
-        FROM customers
+        FROM trade_customers
         WHERE id=:id
-        LIMIT 1
+        
     """), {"id": customer_id}).mappings().first()
 
     if not row:
@@ -266,7 +266,7 @@ def run_importyeti_bol_for_customer(
         INSERT INTO customer_trade_runs
           (customer_id, provider, actor_id, query_name, status, input_json, started_at)
         VALUES
-          (:customer_id, 'apify_importyeti', :actor_id, :query_name, :status, :input_json, NOW())
+          (:customer_id, 'apify_importyeti', :actor_id, :query_name, :status, :input_json, GETDATE())
     """), {
         "customer_id": customer_id,
         "actor_id": actor_id,
@@ -308,7 +308,7 @@ def run_importyeti_bol_for_customer(
                 UPDATE customer_trade_runs
                 SET status='failed',
                     error_message=:error_message,
-                    finished_at=NOW()
+                    finished_at=GETDATE()
                 WHERE id=:id
             """), {"id": run_id, "error_message": err})
             db.commit()
@@ -345,7 +345,30 @@ def run_importyeti_bol_for_customer(
         summary = _summarize_shipments(normalized_items)
 
         db.execute(text("""
-            INSERT INTO customer_trade_summary
+            MERGE customer_trade_summary WITH (HOLDLOCK) AS tgt
+            USING (SELECT :customer_id AS customer_id,
+                          CAST('apify_importyeti' AS nvarchar(50)) AS provider) AS src
+               ON tgt.customer_id = src.customer_id AND tgt.provider = src.provider
+            WHEN MATCHED THEN UPDATE SET
+                tgt.query_name=:query_name,
+                tgt.company_name=:company_name,
+                tgt.domain=:domain,
+                tgt.website=:website,
+                tgt.query_status=:query_status,
+                tgt.shipment_count=:shipment_count,
+                tgt.buyer_count=:buyer_count,
+                tgt.supplier_count=:supplier_count,
+                tgt.first_shipment_date=:first_shipment_date,
+                tgt.last_shipment_date=:last_shipment_date,
+                tgt.buyers_json=:buyers_json,
+                tgt.suppliers_json=:suppliers_json,
+                tgt.product_descriptions_json=:product_descriptions_json,
+                tgt.ports_json=:ports_json,
+                tgt.countries_json=:countries_json,
+                tgt.latest_run_id=:latest_run_id,
+                tgt.raw_json=:raw_json,
+                tgt.updated_at=GETDATE()
+            WHEN NOT MATCHED THEN INSERT
               (
                 customer_id, provider, query_name, company_name, domain, website,
                 query_status, shipment_count, buyer_count, supplier_count,
@@ -360,26 +383,7 @@ def run_importyeti_bol_for_customer(
                 :first_shipment_date, :last_shipment_date,
                 :buyers_json, :suppliers_json, :product_descriptions_json,
                 :ports_json, :countries_json, :latest_run_id, :raw_json
-              )
-            ON DUPLICATE KEY UPDATE
-                query_name=VALUES(query_name),
-                company_name=VALUES(company_name),
-                domain=VALUES(domain),
-                website=VALUES(website),
-                query_status=VALUES(query_status),
-                shipment_count=VALUES(shipment_count),
-                buyer_count=VALUES(buyer_count),
-                supplier_count=VALUES(supplier_count),
-                first_shipment_date=VALUES(first_shipment_date),
-                last_shipment_date=VALUES(last_shipment_date),
-                buyers_json=VALUES(buyers_json),
-                suppliers_json=VALUES(suppliers_json),
-                product_descriptions_json=VALUES(product_descriptions_json),
-                ports_json=VALUES(ports_json),
-                countries_json=VALUES(countries_json),
-                latest_run_id=VALUES(latest_run_id),
-                raw_json=VALUES(raw_json),
-                updated_at=NOW()
+              );
         """), {
             "customer_id": customer_id,
             "query_name": query_name,
@@ -403,11 +407,11 @@ def run_importyeti_bol_for_customer(
         db.commit()
 
         summary_row = db.execute(text("""
-            SELECT id
+            SELECT TOP 1 id
             FROM customer_trade_summary
             WHERE customer_id=:customer_id
               AND provider='apify_importyeti'
-            LIMIT 1
+            
         """), {"customer_id": customer_id}).mappings().first()
 
         summary_id = summary_row["id"] if summary_row else None
@@ -422,7 +426,7 @@ def run_importyeti_bol_for_customer(
             })
 
             db.execute(text("""
-                INSERT IGNORE INTO customer_trade_shipments
+                INSERT INTO customer_trade_shipments
                   (
                     customer_id, summary_id, run_id, provider, record_type, query_name,
                     target_name, target_url,
@@ -448,6 +452,9 @@ def run_importyeti_bol_for_customer(
                     :origin_port, :destination_port, :origin_country, :destination_country,
                     :source_url, :raw_hash, :raw_json
                   )
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM customer_trade_shipments x WHERE x.raw_hash = :raw_hash
+                )
             """), {
                 "customer_id": customer_id,
                 "summary_id": summary_id,
@@ -489,7 +496,7 @@ def run_importyeti_bol_for_customer(
             UPDATE customer_trade_runs
             SET status=:status,
                 result_count=:result_count,
-                finished_at=NOW()
+                finished_at=GETDATE()
             WHERE id=:id
         """), {
             "id": run_id,
@@ -514,7 +521,7 @@ def run_importyeti_bol_for_customer(
             UPDATE customer_trade_runs
             SET status='failed',
                 error_message=:error_message,
-                finished_at=NOW()
+                finished_at=GETDATE()
             WHERE id=:id
         """), {
             "id": run_id,

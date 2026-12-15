@@ -108,7 +108,7 @@ def _task_attr_get_columns(db: Session, table_name: str) -> Set[str]:
                 """
                 SELECT COLUMN_NAME
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE()
+                WHERE TABLE_CATALOG = DB_NAME()
                   AND TABLE_NAME = :table_name
                 """
             ),
@@ -129,7 +129,7 @@ def _task_attr_find_recent_task_rows(
     if not customer_ids:
         return []
 
-    task_columns = _task_attr_get_columns(db, "outreach_tasks")
+    task_columns = _task_attr_get_columns(db, "trade_outreach_tasks")
     if not task_columns:
         return []
 
@@ -145,10 +145,10 @@ def _task_attr_find_recent_task_rows(
         params["mail_account_id"] = mail_account_id
 
     if "updated_at" in task_columns:
-        where.append("updated_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)")
+        where.append("updated_at >= DATEADD(MINUTE, -30, GETDATE())")
         order_field = "updated_at"
     elif "created_at" in task_columns:
-        where.append("created_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE)")
+        where.append("created_at >= DATEADD(MINUTE, -30, GETDATE())")
         order_field = "created_at"
     else:
         order_field = "id"
@@ -156,11 +156,11 @@ def _task_attr_find_recent_task_rows(
     rows = db.execute(
         text(
             f"""
-            SELECT id, customer_id
-            FROM outreach_tasks
+            SELECT TOP 500 id, customer_id
+            FROM trade_outreach_tasks
             WHERE {" AND ".join(where)}
             ORDER BY {order_field} DESC, id DESC
-            LIMIT 500
+            
             """
         ).bindparams(bindparam("customer_ids", expanding=True)),
         params,
@@ -200,7 +200,7 @@ def _task_attr_log_email_drafts(
             text(
                 """
                 SELECT id, customer_id
-                FROM outreach_tasks
+                FROM trade_outreach_tasks
                 WHERE id IN :task_ids
                 """
             ).bindparams(bindparam("task_ids", expanding=True)),
@@ -218,7 +218,7 @@ def _task_attr_log_email_drafts(
     user_id = user.get("id")
     user_name = user.get("display_name") or user.get("username") or "未知用户"
 
-    task_columns = _task_attr_get_columns(db, "outreach_tasks")
+    task_columns = _task_attr_get_columns(db, "trade_outreach_tasks")
     task_ids = [int(row["id"]) for row in rows if row.get("id")]
 
     if task_ids:
@@ -245,7 +245,7 @@ def _task_attr_log_email_drafts(
             db.execute(
                 text(
                     f"""
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET {", ".join(set_parts)}
                     WHERE id IN :task_ids
                     """
@@ -286,10 +286,10 @@ def _task_attr_log_email_sent(db: Session, *, user: dict, task_id: int, data=Non
         row = db.execute(
             text(
                 """
-                SELECT customer_id
-                FROM outreach_tasks
+                SELECT TOP 1 customer_id
+                FROM trade_outreach_tasks
                 WHERE id = :task_id
-                LIMIT 1
+                
                 """
             ),
             {"task_id": task_id},
@@ -319,7 +319,7 @@ def get_table_columns(db: Session, table_name: str) -> Set[str]:
             """
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -500,26 +500,26 @@ def batch_assign_mail_account(
         if not task_ids:
             raise HTTPException(status_code=400, detail="请选择任务")
 
-        task_columns = get_table_columns(db, "outreach_tasks")
+        task_columns = get_table_columns(db, "trade_outreach_tasks")
         if not task_columns:
-            raise HTTPException(status_code=500, detail="outreach_tasks 表不存在或无法读取字段")
+            raise HTTPException(status_code=500, detail="trade_outreach_tasks 表不存在或无法读取字段")
 
         if "mail_account_id" not in task_columns:
-            raise HTTPException(status_code=500, detail="outreach_tasks 表缺少 mail_account_id 字段")
+            raise HTTPException(status_code=500, detail="trade_outreach_tasks 表缺少 mail_account_id 字段")
 
-        mail_columns = get_table_columns(db, "mail_accounts")
+        mail_columns = get_table_columns(db, "trade_mail_accounts")
         if not mail_columns:
-            raise HTTPException(status_code=500, detail="mail_accounts 表不存在或无法读取字段")
+            raise HTTPException(status_code=500, detail="trade_mail_accounts 表不存在或无法读取字段")
 
         select_fields = ["id"]
         if "status" in mail_columns:
             select_fields.append("status")
 
         mail_sql = f"""
-            SELECT {', '.join(select_fields)}
-            FROM mail_accounts
+            SELECT TOP 1 {', '.join(select_fields)}
+            FROM trade_mail_accounts
             WHERE id = :mail_account_id
-            LIMIT 1
+            
         """
 
         mail_account = db.execute(
@@ -536,7 +536,7 @@ def batch_assign_mail_account(
                 raise HTTPException(status_code=400, detail="该邮箱账号未启用，无法应用")
 
         existing_task_ids = db.execute(
-            text("SELECT id FROM outreach_tasks WHERE id IN :task_ids")
+            text("SELECT id FROM trade_outreach_tasks WHERE id IN :task_ids")
             .bindparams(bindparam("task_ids", expanding=True)),
             {"task_ids": task_ids},
         ).fetchall()
@@ -546,10 +546,10 @@ def batch_assign_mail_account(
 
         set_clauses = ["mail_account_id = :mail_account_id"]
         if "updated_at" in task_columns:
-            set_clauses.append("updated_at = NOW()")
+            set_clauses.append("updated_at = GETDATE()")
 
         update_sql = f"""
-            UPDATE outreach_tasks
+            UPDATE trade_outreach_tasks
             SET {', '.join(set_clauses)}
             WHERE id IN :task_ids
         """

@@ -2,7 +2,7 @@
 [FILE ROLE NOTE] 开发信任务服务
 功能: 负责任务列表、任务详情、事件时间轴、任务筛选聚合等核心逻辑。
 调用方: outreach_task_router.py
-依赖: 依赖 outreach_tasks、mail_accounts、email_events、customer_interactions
+依赖: 依赖 trade_outreach_tasks、trade_mail_accounts、trade_email_events、trade_customer_interactions
 删除建议: 不能删；任务中心主逻辑在这里
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ def _get_table_columns(db: Session, table_name: str) -> set[str]:
             """
             SELECT COLUMN_NAME
             FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE()
+            WHERE TABLE_CATALOG = DB_NAME()
               AND TABLE_NAME = :table_name
             """
         ),
@@ -46,7 +46,7 @@ class OutreachTaskService:
                 COALESCE(status, 'inactive') AS status,
                 COALESCE(daily_limit, 0) AS daily_limit,
                 COALESCE(used_today, 0) AS used_today
-            FROM mail_accounts
+            FROM trade_mail_accounts
             WHERE status = 'active'
             ORDER BY id DESC
             """
@@ -61,10 +61,10 @@ class OutreachTaskService:
 
         sql = text(
             """
-            SELECT id
-            FROM mail_accounts
+            SELECT TOP 1 id
+            FROM trade_mail_accounts
             WHERE id = :mail_account_id
-            LIMIT 1
+            
             """
         )
         row = db.execute(sql, {"mail_account_id": mail_account_id}).mappings().first()
@@ -75,7 +75,7 @@ class OutreachTaskService:
     def _get_task_detail(db: Session, task_id: int) -> Dict[str, Any]:
         detail_sql = text(
             """
-            SELECT
+            SELECT TOP 1
                 ot.id,
                 ot.customer_id,
                 COALESCE(c.company_name, '') AS company_name,
@@ -99,20 +99,17 @@ class OutreachTaskService:
                     WHEN COALESCE(ot.open_count, 0) = 1 THEN 1
                     ELSE 0
                 END AS open_level,
-                DATE_FORMAT(ot.first_opened_at, '%Y-%m-%d %H:%i:%s') AS first_opened_at,
-                DATE_FORMAT(ot.last_opened_at, '%Y-%m-%d %H:%i:%s') AS last_opened_at,
+                CONVERT(varchar(19), ot.first_opened_at, 120) AS first_opened_at,
+                CONVERT(varchar(19), ot.last_opened_at, 120) AS last_opened_at,
                 COALESCE(ci.call_count, 0) AS call_count,
                 COALESCE(ci.wechat_count, 0) AS wechat_count,
-                DATE_FORMAT(ci.last_called_at, '%Y-%m-%d %H:%i:%s') AS last_called_at,
-                DATE_FORMAT(ci.last_wechat_at, '%Y-%m-%d %H:%i:%s') AS last_wechat_at,
+                CONVERT(varchar(19), ci.last_called_at, 120) AS last_called_at,
+                CONVERT(varchar(19), ci.last_wechat_at, 120) AS last_wechat_at,
                 COALESCE(ot.error_message, NULL) AS error_message,
-                DATE_FORMAT(
-                    COALESCE(ot.updated_at, ot.created_at),
-                    '%Y-%m-%d %H:%i:%s'
-                ) AS updated_at
-            FROM outreach_tasks ot
-            LEFT JOIN customers c ON c.id = ot.customer_id
-            LEFT JOIN mail_accounts ma ON ma.id = ot.mail_account_id
+                CONVERT(varchar(19), COALESCE(ot.updated_at, ot.created_at), 120) AS updated_at
+            FROM trade_outreach_tasks ot
+            LEFT JOIN trade_customers c ON c.id = ot.customer_id
+            LEFT JOIN trade_mail_accounts ma ON ma.id = ot.mail_account_id
             LEFT JOIN (
                 SELECT
                     customer_id,
@@ -120,11 +117,11 @@ class OutreachTaskService:
                     SUM(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN 1 ELSE 0 END) AS wechat_count,
                     MAX(CASE WHEN interaction_type IN ('phone_call', 'phone_called') THEN created_at END) AS last_called_at,
                     MAX(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN created_at END) AS last_wechat_at
-                FROM customer_interactions
+                FROM trade_customer_interactions
                 GROUP BY customer_id
             ) ci ON ci.customer_id = ot.customer_id
             WHERE ot.id = :task_id
-            LIMIT 1
+            
             """
         )
         row = db.execute(detail_sql, {"task_id": task_id}).mappings().first()
@@ -144,9 +141,9 @@ class OutreachTaskService:
                     COALESCE(event_type, '') AS event_type,
                     COALESCE(event_value, '') AS event_value,
                     COALESCE(event_source, '') AS event_source,
-                    DATE_FORMAT(event_time, '%Y-%m-%d %H:%i:%s') AS event_time,
+                    CONVERT(varchar(19), event_time, 120) AS event_time,
                     COALESCE(raw_payload, '') AS raw_payload
-                FROM email_events
+                FROM trade_email_events
                 WHERE outreach_task_id = :task_id
                 ORDER BY event_time DESC, id DESC
                 """
@@ -162,8 +159,8 @@ class OutreachTaskService:
                     COALESCE(interaction_type, '') AS interaction_type,
                     COALESCE(content, '') AS content,
                     COALESCE(direction, '') AS direction,
-                    DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s') AS created_at
-                FROM customer_interactions
+                    CONVERT(varchar(19), created_at, 120) AS created_at
+                FROM trade_customer_interactions
                 WHERE customer_id = :customer_id
                   AND interaction_type IN ('phone_called', 'wechat_added', 'wechat_chatted')
                 ORDER BY created_at DESC, id DESC
@@ -174,7 +171,7 @@ class OutreachTaskService:
 
         return {
             "task": task,
-            "email_events": [dict(row) for row in email_rows],
+            "trade_email_events": [dict(row) for row in email_rows],
             "interaction_events": [dict(row) for row in interaction_rows],
         }
 
@@ -189,7 +186,7 @@ def assign_owner_for_customer_tasks(
     owner_id: Optional[str] = None,
     updated_by: Optional[str] = None,
 ) -> Dict[str, Any]:
-    task_columns = _get_table_columns(db, "outreach_tasks")
+    task_columns = _get_table_columns(db, "trade_outreach_tasks")
     if not {"assigned_to_name", "assigned_to_user_id", "updated_by"}.issubset(task_columns):
         raise ValueError("请先执行 v5 负责人字段 SQL 补丁")
 
@@ -200,11 +197,11 @@ def assign_owner_for_customer_tasks(
     result = db.execute(
         text(
             """
-            UPDATE outreach_tasks
+            UPDATE trade_outreach_tasks
             SET assigned_to_name = :owner_name,
                 assigned_to_user_id = :owner_id,
                 updated_by = :updated_by,
-                updated_at = NOW()
+                updated_at = GETDATE()
             WHERE customer_id IN :customer_ids
             """
         ).bindparams(bindparam("customer_ids", expanding=True)),
@@ -282,7 +279,7 @@ def assign_owner_for_customer_tasks(
             params["keyword"] = f"%{keyword.strip()}%"
 
         if date:
-            where_clauses.append("DATE(COALESCE(ot.updated_at, ot.created_at)) = :query_date")
+            where_clauses.append("CAST(COALESCE(ot.updated_at, ot.created_at) AS DATE) = :query_date")
             params["query_date"] = date
 
         if open_level is not None:
@@ -315,9 +312,9 @@ def assign_owner_for_customer_tasks(
         where_sql = " AND ".join(where_clauses)
 
         base_sql = f"""
-            FROM outreach_tasks ot
-            LEFT JOIN customers c ON c.id = ot.customer_id
-            LEFT JOIN mail_accounts ma ON ma.id = ot.mail_account_id
+            FROM trade_outreach_tasks ot
+            LEFT JOIN trade_customers c ON c.id = ot.customer_id
+            LEFT JOIN trade_mail_accounts ma ON ma.id = ot.mail_account_id
             LEFT JOIN (
                 SELECT
                     customer_id,
@@ -325,7 +322,7 @@ def assign_owner_for_customer_tasks(
                     SUM(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN 1 ELSE 0 END) AS wechat_count,
                     MAX(CASE WHEN interaction_type IN ('phone_call', 'phone_called') THEN created_at END) AS last_called_at,
                     MAX(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN created_at END) AS last_wechat_at
-                FROM customer_interactions
+                FROM trade_customer_interactions
                 GROUP BY customer_id
             ) ci ON ci.customer_id = ot.customer_id
             WHERE {where_sql}
@@ -360,20 +357,17 @@ def assign_owner_for_customer_tasks(
                     WHEN COALESCE(ot.open_count, 0) = 1 THEN 1
                     ELSE 0
                 END AS open_level,
-                DATE_FORMAT(ot.first_opened_at, '%Y-%m-%d %H:%i:%s') AS first_opened_at,
-                DATE_FORMAT(ot.last_opened_at, '%Y-%m-%d %H:%i:%s') AS last_opened_at,
+                CONVERT(varchar(19), ot.first_opened_at, 120) AS first_opened_at,
+                CONVERT(varchar(19), ot.last_opened_at, 120) AS last_opened_at,
                 COALESCE(ci.call_count, 0) AS call_count,
                 COALESCE(ci.wechat_count, 0) AS wechat_count,
-                DATE_FORMAT(ci.last_called_at, '%Y-%m-%d %H:%i:%s') AS last_called_at,
-                DATE_FORMAT(ci.last_wechat_at, '%Y-%m-%d %H:%i:%s') AS last_wechat_at,
+                CONVERT(varchar(19), ci.last_called_at, 120) AS last_called_at,
+                CONVERT(varchar(19), ci.last_wechat_at, 120) AS last_wechat_at,
                 COALESCE(ot.error_message, NULL) AS error_message,
-                DATE_FORMAT(
-                    COALESCE(ot.updated_at, ot.created_at),
-                    '%Y-%m-%d %H:%i:%s'
-                ) AS updated_at
+                CONVERT(varchar(19), COALESCE(ot.updated_at, ot.created_at), 120) AS updated_at
             {base_sql}
             ORDER BY COALESCE(ot.updated_at, ot.created_at) DESC, ot.id DESC
-            LIMIT :limit OFFSET :offset
+            OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
             """
         )
         items = db.execute(list_sql, params).mappings().all()
@@ -393,10 +387,10 @@ def assign_owner_for_customer_tasks(
     ) -> Dict[str, Any]:
         check_sql = text(
             """
-            SELECT id
-            FROM outreach_tasks
+            SELECT TOP 1 id
+            FROM trade_outreach_tasks
             WHERE id = :task_id
-            LIMIT 1
+            
             """
         )
         existing = db.execute(check_sql, {"task_id": task_id}).mappings().first()
@@ -427,11 +421,11 @@ def assign_owner_for_customer_tasks(
         if not update_parts:
             raise ValueError("没有可更新的字段")
 
-        update_parts.append("updated_at = NOW()")
+        update_parts.append("updated_at = GETDATE()")
 
         update_sql = text(
             f"""
-            UPDATE outreach_tasks
+            UPDATE trade_outreach_tasks
             SET {", ".join(update_parts)}
             WHERE id = :task_id
             """
@@ -445,10 +439,10 @@ def assign_owner_for_customer_tasks(
     def delete_outreach_task(db: Session, task_id: int) -> Dict[str, Any]:
         check_sql = text(
             """
-            SELECT id
-            FROM outreach_tasks
+            SELECT TOP 1 id
+            FROM trade_outreach_tasks
             WHERE id = :task_id
-            LIMIT 1
+            
             """
         )
         existing = db.execute(check_sql, {"task_id": task_id}).mappings().first()
@@ -458,7 +452,7 @@ def assign_owner_for_customer_tasks(
         db.execute(
             text(
                 """
-                DELETE FROM email_events
+                DELETE FROM trade_email_events
                 WHERE outreach_task_id = :task_id
                 """
             ),
@@ -467,7 +461,7 @@ def assign_owner_for_customer_tasks(
         db.execute(
             text(
                 """
-                DELETE FROM outreach_tasks
+                DELETE FROM trade_outreach_tasks
                 WHERE id = :task_id
                 """
             ),
@@ -506,7 +500,7 @@ def assign_owner_for_customer_tasks(
             text(
                 f"""
                 SELECT id
-                FROM outreach_tasks
+                FROM trade_outreach_tasks
                 WHERE id IN ({select_in_sql})
                 """
             ),
@@ -523,7 +517,7 @@ def assign_owner_for_customer_tasks(
         db.execute(
             text(
                 f"""
-                DELETE FROM email_events
+                DELETE FROM trade_email_events
                 WHERE outreach_task_id IN ({delete_in_sql})
                 """
             ),
@@ -532,7 +526,7 @@ def assign_owner_for_customer_tasks(
         db.execute(
             text(
                 f"""
-                DELETE FROM outreach_tasks
+                DELETE FROM trade_outreach_tasks
                 WHERE id IN ({delete_in_sql})
                 """
             ),
@@ -561,7 +555,7 @@ def assign_owner_for_customer_tasks(
         not_exists_same_stage_draft = """
             AND NOT EXISTS (
                 SELECT 1
-                FROM outreach_tasks ot2
+                FROM trade_outreach_tasks ot2
                 WHERE ot2.customer_id = c.id
                   AND ot2.stage = :scene_key
                   AND COALESCE(ot2.send_status, 'draft') = 'draft'
@@ -573,23 +567,23 @@ def assign_owner_for_customer_tasks(
         if customer_source == "current_scene_customers":
             if scene_key == "first_touch":
                 sql = """
-                SELECT c.id
-                FROM customers c
+                SELECT TOP (:limit) c.id
+                FROM trade_customers c
                 WHERE COALESCE(c.email, '') <> ''
                   AND NOT EXISTS (
                       SELECT 1
-                      FROM outreach_tasks ot0
+                      FROM trade_outreach_tasks ot0
                       WHERE ot0.customer_id = c.id
                         AND ot0.stage = 'first_touch'
                   )
                 ORDER BY COALESCE(c.score, 0) DESC, c.id DESC
-                LIMIT :limit
+                
                 """
             elif scene_key == "intent_followup":
                 sql = f"""
-                SELECT c.id
-                FROM customers c
-                INNER JOIN outreach_tasks ot ON ot.customer_id = c.id
+                SELECT TOP (:limit) c.id
+                FROM trade_customers c
+                INNER JOIN trade_outreach_tasks ot ON ot.customer_id = c.id
                 WHERE COALESCE(c.email, '') <> ''
                   AND COALESCE(ot.open_count, 0) > 0
                   AND COALESCE(ot.reply_status, 'none') <> 'replied'
@@ -598,13 +592,13 @@ def assign_owner_for_customer_tasks(
                 ORDER BY MAX(COALESCE(ot.open_count, 0)) DESC,
                          MAX(COALESCE(ot.updated_at, ot.created_at)) DESC,
                          c.id DESC
-                LIMIT :limit
+                
                 """
             elif scene_key == "high_intent_followup":
                 sql = f"""
-                SELECT c.id
-                FROM customers c
-                INNER JOIN outreach_tasks ot ON ot.customer_id = c.id
+                SELECT TOP (:limit) c.id
+                FROM trade_customers c
+                INNER JOIN trade_outreach_tasks ot ON ot.customer_id = c.id
                 WHERE COALESCE(c.email, '') <> ''
                   AND (
                       COALESCE(ot.open_count, 0) >= 3
@@ -615,22 +609,22 @@ def assign_owner_for_customer_tasks(
                 ORDER BY MAX(COALESCE(ot.open_count, 0)) DESC,
                          MAX(COALESCE(ot.updated_at, ot.created_at)) DESC,
                          c.id DESC
-                LIMIT :limit
+                
                 """
             else:
                 sql = f"""
-                SELECT c.id
-                FROM customers c
+                SELECT TOP (:limit) c.id
+                FROM trade_customers c
                 WHERE COALESCE(c.email, '') <> ''
                   {not_exists_same_stage_draft}
                 ORDER BY COALESCE(c.score, 0) DESC, c.id DESC
-                LIMIT :limit
+                
                 """
         elif customer_source == "opened_customers":
             sql = f"""
-            SELECT c.id
-            FROM customers c
-            INNER JOIN outreach_tasks ot ON ot.customer_id = c.id
+            SELECT TOP (:limit) c.id
+            FROM trade_customers c
+            INNER JOIN trade_outreach_tasks ot ON ot.customer_id = c.id
             WHERE COALESCE(c.email, '') <> ''
               AND COALESCE(ot.open_count, 0) > 0
               {not_exists_same_stage_draft}
@@ -638,13 +632,13 @@ def assign_owner_for_customer_tasks(
             ORDER BY MAX(COALESCE(ot.open_count, 0)) DESC,
                      MAX(COALESCE(ot.updated_at, ot.created_at)) DESC,
                      c.id DESC
-            LIMIT :limit
+            
             """
         elif customer_source == "high_intent_customers":
             sql = f"""
-            SELECT c.id
-            FROM customers c
-            INNER JOIN outreach_tasks ot ON ot.customer_id = c.id
+            SELECT TOP (:limit) c.id
+            FROM trade_customers c
+            INNER JOIN trade_outreach_tasks ot ON ot.customer_id = c.id
             WHERE COALESCE(c.email, '') <> ''
               AND (
                   COALESCE(ot.open_count, 0) >= 3
@@ -655,19 +649,19 @@ def assign_owner_for_customer_tasks(
             ORDER BY MAX(COALESCE(ot.open_count, 0)) DESC,
                      MAX(COALESCE(ot.updated_at, ot.created_at)) DESC,
                      c.id DESC
-            LIMIT :limit
+            
             """
         elif customer_source == "replied_customers":
             sql = f"""
-            SELECT c.id
-            FROM customers c
-            INNER JOIN outreach_tasks ot ON ot.customer_id = c.id
+            SELECT TOP (:limit) c.id
+            FROM trade_customers c
+            INNER JOIN trade_outreach_tasks ot ON ot.customer_id = c.id
             WHERE COALESCE(c.email, '') <> ''
               AND COALESCE(ot.reply_status, 'none') = 'replied'
               {not_exists_same_stage_draft}
             GROUP BY c.id
             ORDER BY MAX(COALESCE(ot.updated_at, ot.created_at)) DESC, c.id DESC
-            LIMIT :limit
+            
             """
         else:
             raise ValueError("customer_source 不支持")
@@ -727,7 +721,7 @@ def assign_owner_for_customer_tasks(
     async def send_outreach_task(db: Session, task_id: int) -> Dict[str, Any]:
         task_sql = text(
             """
-            SELECT
+            SELECT TOP 1
                 ot.id,
                 ot.customer_id,
                 ot.mail_account_id,
@@ -747,11 +741,11 @@ def assign_owner_for_customer_tasks(
                 COALESCE(ma.google_refresh_token, '') AS google_refresh_token,
                 COALESCE(ma.daily_limit, 0) AS daily_limit,
                 COALESCE(ma.used_today, 0) AS used_today
-            FROM outreach_tasks ot
-            LEFT JOIN customers c ON c.id = ot.customer_id
-            LEFT JOIN mail_accounts ma ON ma.id = ot.mail_account_id
+            FROM trade_outreach_tasks ot
+            LEFT JOIN trade_customers c ON c.id = ot.customer_id
+            LEFT JOIN trade_mail_accounts ma ON ma.id = ot.mail_account_id
             WHERE ot.id = :task_id
-            LIMIT 1
+            
             """
         )
         row = db.execute(task_sql, {"task_id": task_id}).mappings().first()
@@ -783,10 +777,10 @@ def assign_owner_for_customer_tasks(
                 db.execute(
                     text(
                         """
-                        UPDATE outreach_tasks
+                        UPDATE trade_outreach_tasks
                         SET
                             open_track_token = :open_track_token,
-                            updated_at = NOW()
+                            updated_at = GETDATE()
                         WHERE id = :task_id
                         """
                     ),
@@ -830,12 +824,12 @@ def assign_owner_for_customer_tasks(
                 db.execute(
                     text(
                         """
-                        UPDATE mail_accounts
+                        UPDATE trade_mail_accounts
                         SET
                             google_access_token = :access_token,
-                            google_token_expiry = DATE_ADD(NOW(), INTERVAL :expires_in SECOND),
+                            google_token_expiry = DATEADD(SECOND, :expires_in, GETDATE()),
                             used_today = COALESCE(used_today, 0) + 1,
-                            updated_at = NOW()
+                            updated_at = GETDATE()
                         WHERE id = :mail_account_id
                         """
                     ),
@@ -851,16 +845,16 @@ def assign_owner_for_customer_tasks(
             db.execute(
                 text(
                     """
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET
                         review_status = 'approved',
                         send_status = 'sent',
                         read_status = 'unread',
-                        sent_at = NOW(),
+                        sent_at = GETDATE(),
                         provider_message_id = :provider_message_id,
                         provider_status = :provider_status,
                         error_message = NULL,
-                        updated_at = NOW()
+                        updated_at = GETDATE()
                     WHERE id = :task_id
                     """
                 ),
@@ -877,11 +871,11 @@ def assign_owner_for_customer_tasks(
             db.execute(
                 text(
                     """
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET
                         send_status = 'failed',
                         error_message = :error_message,
-                        updated_at = NOW()
+                        updated_at = GETDATE()
                     WHERE id = :task_id
                     """
                 ),
@@ -897,11 +891,11 @@ def assign_owner_for_customer_tasks(
             db.execute(
                 text(
                     """
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET
                         send_status = 'failed',
                         error_message = :error_message,
-                        updated_at = NOW()
+                        updated_at = GETDATE()
                     WHERE id = :task_id
                     """
                 ),
@@ -925,7 +919,7 @@ def _hotfix_assign_owner_for_customer_tasks(
     owner_id: Optional[str] = None,
     updated_by: Optional[str] = None,
 ) -> Dict[str, Any]:
-    task_columns = _get_table_columns(db, "outreach_tasks")
+    task_columns = _get_table_columns(db, "trade_outreach_tasks")
     if not {"assigned_to_name", "assigned_to_user_id", "updated_by"}.issubset(task_columns):
         raise ValueError("请先执行 v5 负责人字段 SQL 补丁")
 
@@ -936,11 +930,11 @@ def _hotfix_assign_owner_for_customer_tasks(
     result = db.execute(
         text(
             """
-            UPDATE outreach_tasks
+            UPDATE trade_outreach_tasks
             SET assigned_to_name = :owner_name,
                 assigned_to_user_id = :owner_id,
                 updated_by = :updated_by,
-                updated_at = NOW()
+                updated_at = GETDATE()
             WHERE customer_id IN :customer_ids
             """
         ).bindparams(bindparam("customer_ids", expanding=True)),
@@ -995,7 +989,7 @@ def _hotfix_list_outreach_tasks(
         params["keyword"] = f"%{keyword}%"
 
     if date:
-        where_clauses.append("DATE(COALESCE(ot.updated_at, ot.created_at)) = :date")
+        where_clauses.append("CAST(COALESCE(ot.updated_at, ot.created_at) AS DATE) = :date")
         params["date"] = date
 
     if open_level is not None:
@@ -1028,9 +1022,9 @@ def _hotfix_list_outreach_tasks(
     where_sql = " AND ".join(where_clauses)
 
     base_sql = f"""
-        FROM outreach_tasks ot
-        LEFT JOIN customers c ON c.id = ot.customer_id
-        LEFT JOIN mail_accounts ma ON ma.id = ot.mail_account_id
+        FROM trade_outreach_tasks ot
+        LEFT JOIN trade_customers c ON c.id = ot.customer_id
+        LEFT JOIN trade_mail_accounts ma ON ma.id = ot.mail_account_id
         LEFT JOIN (
             SELECT
                 customer_id,
@@ -1038,7 +1032,7 @@ def _hotfix_list_outreach_tasks(
                 SUM(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN 1 ELSE 0 END) AS wechat_count,
                 MAX(CASE WHEN interaction_type IN ('phone_call', 'phone_called') THEN created_at END) AS last_called_at,
                 MAX(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN created_at END) AS last_wechat_at
-            FROM customer_interactions
+            FROM trade_customer_interactions
             GROUP BY customer_id
         ) ci ON ci.customer_id = ot.customer_id
         WHERE {where_sql}
@@ -1073,17 +1067,17 @@ def _hotfix_list_outreach_tasks(
                 WHEN COALESCE(ot.open_count, 0) = 1 THEN 1
                 ELSE 0
             END AS open_level,
-            COALESCE(DATE_FORMAT(ot.first_opened_at, '%Y-%m-%d %H:%i:%s'), '') AS first_opened_at,
-            COALESCE(DATE_FORMAT(ot.last_opened_at, '%Y-%m-%d %H:%i:%s'), '') AS last_opened_at,
+            COALESCE(CONVERT(varchar(19), ot.first_opened_at, 120), '') AS first_opened_at,
+            COALESCE(CONVERT(varchar(19), ot.last_opened_at, 120), '') AS last_opened_at,
             COALESCE(ci.call_count, 0) AS call_count,
             COALESCE(ci.wechat_count, 0) AS wechat_count,
-            COALESCE(DATE_FORMAT(ci.last_called_at, '%Y-%m-%d %H:%i:%s'), '') AS last_called_at,
-            COALESCE(DATE_FORMAT(ci.last_wechat_at, '%Y-%m-%d %H:%i:%s'), '') AS last_wechat_at,
+            COALESCE(CONVERT(varchar(19), ci.last_called_at, 120), '') AS last_called_at,
+            COALESCE(CONVERT(varchar(19), ci.last_wechat_at, 120), '') AS last_wechat_at,
             ot.error_message AS error_message,
-            COALESCE(DATE_FORMAT(COALESCE(ot.updated_at, ot.created_at), '%Y-%m-%d %H:%i:%s'), '') AS updated_at
+            COALESCE(CONVERT(varchar(19), COALESCE(ot.updated_at, ot.created_at), 120), '') AS updated_at
         {base_sql}
         ORDER BY COALESCE(ot.updated_at, ot.created_at) DESC, ot.id DESC
-        LIMIT :limit OFFSET :offset
+        OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
         """
     )
     items = db.execute(list_sql, params).mappings().all()
@@ -1102,7 +1096,7 @@ def _hotfix_update_outreach_task(
     payload: Dict[str, Any],
 ) -> Dict[str, Any]:
     existing = db.execute(
-        text("SELECT id FROM outreach_tasks WHERE id = :task_id LIMIT 1"),
+        text("SELECT TOP 1 id FROM trade_outreach_tasks WHERE id = :task_id "),
         {"task_id": task_id},
     ).mappings().first()
     if not existing:
@@ -1111,7 +1105,7 @@ def _hotfix_update_outreach_task(
     if "mail_account_id" in payload:
         OutreachTaskService._validate_mail_account(db, payload.get("mail_account_id"))
 
-    task_columns = _get_table_columns(db, "outreach_tasks")
+    task_columns = _get_table_columns(db, "trade_outreach_tasks")
     allowed_fields = {
         "subject": "subject",
         "body": "body",
@@ -1135,9 +1129,9 @@ def _hotfix_update_outreach_task(
     if not update_parts:
         raise ValueError("没有可更新的字段")
 
-    update_parts.append("updated_at = NOW()")
+    update_parts.append("updated_at = GETDATE()")
     db.execute(
-        text(f"UPDATE outreach_tasks SET {', '.join(update_parts)} WHERE id = :task_id"),
+        text(f"UPDATE trade_outreach_tasks SET {', '.join(update_parts)} WHERE id = :task_id"),
         params,
     )
     db.commit()
@@ -1146,14 +1140,14 @@ def _hotfix_update_outreach_task(
 
 def _hotfix_delete_outreach_task(db: Session, task_id: int) -> Dict[str, Any]:
     existing = db.execute(
-        text("SELECT id FROM outreach_tasks WHERE id = :task_id LIMIT 1"),
+        text("SELECT TOP 1 id FROM trade_outreach_tasks WHERE id = :task_id "),
         {"task_id": task_id},
     ).mappings().first()
     if not existing:
         raise ValueError("任务不存在")
 
-    db.execute(text("DELETE FROM email_events WHERE outreach_task_id = :task_id"), {"task_id": task_id})
-    db.execute(text("DELETE FROM outreach_tasks WHERE id = :task_id"), {"task_id": task_id})
+    db.execute(text("DELETE FROM trade_email_events WHERE outreach_task_id = :task_id"), {"task_id": task_id})
+    db.execute(text("DELETE FROM trade_outreach_tasks WHERE id = :task_id"), {"task_id": task_id})
     db.commit()
     return {"deleted_task_id": task_id, "deleted_task_ids": [task_id], "deleted_count": 1}
 
@@ -1175,11 +1169,11 @@ def _hotfix_batch_delete_outreach_tasks(db: Session, task_ids: List[int]) -> Dic
         raise ValueError("task_ids 不能为空")
 
     db.execute(
-        text("DELETE FROM email_events WHERE outreach_task_id IN :task_ids").bindparams(bindparam("task_ids", expanding=True)),
+        text("DELETE FROM trade_email_events WHERE outreach_task_id IN :task_ids").bindparams(bindparam("task_ids", expanding=True)),
         {"task_ids": unique_ids},
     )
     db.execute(
-        text("DELETE FROM outreach_tasks WHERE id IN :task_ids").bindparams(bindparam("task_ids", expanding=True)),
+        text("DELETE FROM trade_outreach_tasks WHERE id IN :task_ids").bindparams(bindparam("task_ids", expanding=True)),
         {"task_ids": unique_ids},
     )
     db.commit()
@@ -1212,8 +1206,8 @@ def _hotfix_list_outreach_tasks_v2(
     page_size = max(1, min(int(page_size or 20), 200))
     offset = (page - 1) * page_size
 
-    task_columns = _get_table_columns(db, "outreach_tasks")
-    customer_columns = _get_table_columns(db, "customers")
+    task_columns = _get_table_columns(db, "trade_outreach_tasks")
+    customer_columns = _get_table_columns(db, "trade_customers")
 
     if "assigned_to_name" in task_columns and "owner_name" in customer_columns:
         owner_name_expr = "COALESCE(ot.assigned_to_name, c.owner_name, '')"
@@ -1265,7 +1259,7 @@ def _hotfix_list_outreach_tasks_v2(
         params["keyword"] = f"%{keyword.strip()}%"
 
     if date:
-        where_clauses.append("DATE(COALESCE(ot.updated_at, ot.created_at)) = :query_date")
+        where_clauses.append("CAST(COALESCE(ot.updated_at, ot.created_at) AS DATE) = :query_date")
         params["query_date"] = date
 
     if open_level is not None:
@@ -1299,9 +1293,9 @@ def _hotfix_list_outreach_tasks_v2(
     where_sql = " AND ".join(where_clauses)
 
     base_sql = f"""
-        FROM outreach_tasks ot
-        LEFT JOIN customers c ON c.id = ot.customer_id
-        LEFT JOIN mail_accounts ma ON ma.id = ot.mail_account_id
+        FROM trade_outreach_tasks ot
+        LEFT JOIN trade_customers c ON c.id = ot.customer_id
+        LEFT JOIN trade_mail_accounts ma ON ma.id = ot.mail_account_id
         LEFT JOIN (
             SELECT
                 customer_id,
@@ -1309,7 +1303,7 @@ def _hotfix_list_outreach_tasks_v2(
                 SUM(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN 1 ELSE 0 END) AS wechat_count,
                 MAX(CASE WHEN interaction_type IN ('phone_call', 'phone_called') THEN created_at END) AS last_called_at,
                 MAX(CASE WHEN interaction_type IN ('wechat_added', 'wechat_chatted') THEN created_at END) AS last_wechat_at
-            FROM customer_interactions
+            FROM trade_customer_interactions
             GROUP BY customer_id
         ) ci ON ci.customer_id = ot.customer_id
         WHERE {where_sql}
@@ -1343,17 +1337,17 @@ def _hotfix_list_outreach_tasks_v2(
                 WHEN COALESCE(ot.open_count, 0) = 1 THEN 1
                 ELSE 0
             END AS open_level,
-            COALESCE(DATE_FORMAT(ot.first_opened_at, '%Y-%m-%d %H:%i:%s'), '') AS first_opened_at,
-            COALESCE(DATE_FORMAT(ot.last_opened_at, '%Y-%m-%d %H:%i:%s'), '') AS last_opened_at,
+            COALESCE(CONVERT(varchar(19), ot.first_opened_at, 120), '') AS first_opened_at,
+            COALESCE(CONVERT(varchar(19), ot.last_opened_at, 120), '') AS last_opened_at,
             COALESCE(ci.call_count, 0) AS call_count,
             COALESCE(ci.wechat_count, 0) AS wechat_count,
-            COALESCE(DATE_FORMAT(ci.last_called_at, '%Y-%m-%d %H:%i:%s'), '') AS last_called_at,
-            COALESCE(DATE_FORMAT(ci.last_wechat_at, '%Y-%m-%d %H:%i:%s'), '') AS last_wechat_at,
+            COALESCE(CONVERT(varchar(19), ci.last_called_at, 120), '') AS last_called_at,
+            COALESCE(CONVERT(varchar(19), ci.last_wechat_at, 120), '') AS last_wechat_at,
             ot.error_message AS error_message,
-            COALESCE(DATE_FORMAT(COALESCE(ot.updated_at, ot.created_at), '%Y-%m-%d %H:%i:%s'), '') AS updated_at
+            COALESCE(CONVERT(varchar(19), COALESCE(ot.updated_at, ot.created_at), 120), '') AS updated_at
         {base_sql}
         ORDER BY COALESCE(ot.updated_at, ot.created_at) DESC, ot.id DESC
-        LIMIT :limit OFFSET :offset
+        OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY
         """
     )
 
@@ -1373,7 +1367,7 @@ OutreachTaskService.list_outreach_tasks = staticmethod(_hotfix_list_outreach_tas
 async def _hotfix_send_outreach_task(db: Session, task_id: int) -> Dict[str, Any]:
     task_sql = text(
         """
-        SELECT
+        SELECT TOP 1
             ot.id,
             ot.customer_id,
             ot.mail_account_id,
@@ -1393,11 +1387,11 @@ async def _hotfix_send_outreach_task(db: Session, task_id: int) -> Dict[str, Any
             COALESCE(ma.google_refresh_token, '') AS google_refresh_token,
             COALESCE(ma.daily_limit, 0) AS daily_limit,
             COALESCE(ma.used_today, 0) AS used_today
-        FROM outreach_tasks ot
-        LEFT JOIN customers c ON c.id = ot.customer_id
-        LEFT JOIN mail_accounts ma ON ma.id = ot.mail_account_id
+        FROM trade_outreach_tasks ot
+        LEFT JOIN trade_customers c ON c.id = ot.customer_id
+        LEFT JOIN trade_mail_accounts ma ON ma.id = ot.mail_account_id
         WHERE ot.id = :task_id
-        LIMIT 1
+        
         """
     )
     row = db.execute(task_sql, {"task_id": task_id}).mappings().first()
@@ -1429,9 +1423,9 @@ async def _hotfix_send_outreach_task(db: Session, task_id: int) -> Dict[str, Any
             db.execute(
                 text(
                     """
-                    UPDATE outreach_tasks
+                    UPDATE trade_outreach_tasks
                     SET open_track_token = :open_track_token,
-                        updated_at = NOW()
+                        updated_at = GETDATE()
                     WHERE id = :task_id
                     """
                 ),
@@ -1472,11 +1466,11 @@ async def _hotfix_send_outreach_task(db: Session, task_id: int) -> Dict[str, Any
             db.execute(
                 text(
                     """
-                    UPDATE mail_accounts
+                    UPDATE trade_mail_accounts
                     SET google_access_token = :access_token,
-                        google_token_expiry = DATE_ADD(NOW(), INTERVAL :expires_in SECOND),
+                        google_token_expiry = DATEADD(SECOND, :expires_in, GETDATE()),
                         used_today = COALESCE(used_today, 0) + 1,
-                        updated_at = NOW()
+                        updated_at = GETDATE()
                     WHERE id = :mail_account_id
                     """
                 ),
@@ -1492,15 +1486,15 @@ async def _hotfix_send_outreach_task(db: Session, task_id: int) -> Dict[str, Any
         db.execute(
             text(
                 """
-                UPDATE outreach_tasks
+                UPDATE trade_outreach_tasks
                 SET review_status = 'approved',
                     send_status = 'sent',
                     read_status = 'unread',
-                    sent_at = NOW(),
+                    sent_at = GETDATE(),
                     provider_message_id = :provider_message_id,
                     provider_status = :provider_status,
                     error_message = NULL,
-                    updated_at = NOW()
+                    updated_at = GETDATE()
                 WHERE id = :task_id
                 """
             ),
@@ -1517,10 +1511,10 @@ async def _hotfix_send_outreach_task(db: Session, task_id: int) -> Dict[str, Any
         db.execute(
             text(
                 """
-                UPDATE outreach_tasks
+                UPDATE trade_outreach_tasks
                 SET send_status = 'failed',
                     error_message = :error_message,
-                    updated_at = NOW()
+                    updated_at = GETDATE()
                 WHERE id = :task_id
                 """
             ),
@@ -1533,10 +1527,10 @@ async def _hotfix_send_outreach_task(db: Session, task_id: int) -> Dict[str, Any
         db.execute(
             text(
                 """
-                UPDATE outreach_tasks
+                UPDATE trade_outreach_tasks
                 SET send_status = 'failed',
                     error_message = :error_message,
-                    updated_at = NOW()
+                    updated_at = GETDATE()
                 WHERE id = :task_id
                 """
             ),

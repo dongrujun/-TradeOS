@@ -23,16 +23,24 @@ window.TradeOSApp = window.TradeOSApp || {};
     }
   }
 
+  function withPublicBase(url) {
+    if (typeof window.tradeosUrl === "function") return window.tradeosUrl(url);
+    return url;
+  }
+
   function shouldAttach(input) {
     try {
       const url = typeof input === "string" ? input : input?.url || "";
       if (!url) return false;
 
-      if (url.startsWith("/api/")) return true;
+      if (url.startsWith("/api/") || url.startsWith("/tradeos/api/")) return true;
       if (url.startsWith("./api/")) return true;
 
       const parsed = new URL(url, window.location.origin);
-      return parsed.origin === window.location.origin && parsed.pathname.startsWith("/api/");
+      return (
+        parsed.origin === window.location.origin &&
+        (parsed.pathname.startsWith("/api/") || parsed.pathname.startsWith("/tradeos/api/"))
+      );
     } catch (error) {
       return false;
     }
@@ -54,8 +62,13 @@ window.TradeOSApp = window.TradeOSApp || {};
   }
 
   window.fetch = function tradeOSFetch(input, init = {}) {
-    if (!shouldAttach(input)) {
-      return rawFetch(input, init);
+    let nextInput = input;
+    if (typeof input === "string") {
+      nextInput = withPublicBase(input);
+    }
+
+    if (!shouldAttach(nextInput)) {
+      return rawFetch(nextInput, init);
     }
 
     const session = readSession();
@@ -64,7 +77,7 @@ window.TradeOSApp = window.TradeOSApp || {};
     const userId = currentUser.id || currentUser.user_id || "";
     const userName = currentUser.display_name || currentUser.name || currentUser.username || "";
 
-    const headers = buildHeaders(input, init);
+    const headers = buildHeaders(nextInput, init);
 
     if (token && !headers.has("Authorization")) {
       headers.set("Authorization", `Bearer ${token}`);
@@ -79,9 +92,10 @@ window.TradeOSApp = window.TradeOSApp || {};
       headers.set("X-User-Name", encodeURIComponent(String(userName)));
     }
 
-    return rawFetch(input, {
+    return rawFetch(nextInput, {
       ...init,
       headers
     });
   };
 })();
+

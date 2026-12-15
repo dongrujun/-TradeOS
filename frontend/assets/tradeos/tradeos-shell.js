@@ -1,11 +1,12 @@
 (function () {
   'use strict';
 
-  const BRAND = '铲子 TradeOS';
+  const BRAND = 'HX TradeOS';
   const SESSION_KEY = 'tradeos_session_v1';
 
   const ICONS = {
-    logo: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M18.3 3.5c.8.3 1.2 1.2.9 2l-1.1 2.8 6.7 2.7c.8.3 1.2 1.2.9 2l-.7 1.7-9.1-3.7-4.5 11.2 4.2 1.7-1.5 3.7-4.2-1.7-.8 2-3.4-1.4 6.8-17-2.7-1.1.6-1.6 3.4 1.4 1.3-3.3c.3-.8 1.2-1.2 2-.9l2 .8Z" fill="currentColor"/><path d="M17 24.1c2.5.8 5.2.8 7.8 0l1.2 3c-3.4 1.4-7.2 1.4-10.6 0l1.6-3Z" fill="currentColor" opacity=".5"/></svg>',
+    // 与 ERP（HX TradeOS）favicon 同款徽标
+    logo: '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#12161d"/><path d="M9 10v12M9 16h7M16 10v12" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/><path d="M23 10 18 22M18 10h5L18 22h5" fill="none" stroke="#e6e9ef" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     discover: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4M11 8v6M8 11h6"/></svg>',
     customers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-1.5A4.5 4.5 0 0 1 9.5 14h5a4.5 4.5 0 0 1 4.5 4.5V20"/><circle cx="12" cy="7" r="4"/></svg>',
     crm: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 2v4M16 2v4M3 9h18M7 13h4M7 16h7"/></svg>',
@@ -98,7 +99,7 @@
         <div class="tradeos-sidebar__header">
           <a class="tradeos-brand" href="${normalizeHref('./index.html?stage=workspace&tab=agent')}">
             <span class="tradeos-brandmark">${ICONS.logo}</span>
-            <span class="tradeos-brand__copy"><strong>铲子</strong><small>TradeOS</small></span>
+            <span class="tradeos-brand__copy"><strong>HX TradeOS</strong><small>宏翔 · ERP</small></span>
           </a>
           <button type="button" class="tradeos-icon-button tradeos-sidebar__close" data-tradeos-close aria-label="关闭导航">${ICONS.close}</button>
         </div>
@@ -139,7 +140,7 @@
     shell.querySelectorAll('[data-tradeos-close]').forEach(el => el.addEventListener('click', () => document.body.classList.remove('tradeos-nav-open')));
     shell.querySelector('[data-tradeos-logout]')?.addEventListener('click', () => {
       localStorage.removeItem(SESSION_KEY);
-      location.href = normalizeHref('./index.html?stage=login');
+      location.href = normalizeHref('./login.html');
     });
     shell.querySelector('[data-tradeos-command]')?.addEventListener('click', focusPrimaryInput);
   }
@@ -208,9 +209,30 @@
     document.body.classList.toggle('tradeos-shell-visible', !!visible);
   }
 
+  function isEmbedded() {
+    try {
+      if (document.documentElement.classList.contains('tradeos-embedded')) return true;
+      if (document.body && document.body.classList.contains('tradeos-embedded')) return true;
+      const q = new URLSearchParams(location.search || '');
+      return q.get('embedded') === '1' || !!(q.get('erp_ticket') || '').trim();
+    } catch (_) {
+      return false;
+    }
+  }
+
   function init() {
     document.body.classList.add('tradeos-ui');
-    createShell();
+    // ERP 系统菜单已挂各功能入口：嵌入态不再渲染 TradeOS 自带侧栏
+    if (!isEmbedded()) {
+      createShell();
+      updateShellVisibility();
+      window.setInterval(updateShellVisibility, 1500);
+    } else {
+      document.documentElement.classList.add('tradeos-embedded');
+      document.body.classList.add('tradeos-embedded');
+      document.body.classList.remove('tradeos-shell-visible');
+      document.body.removeAttribute('data-tradeos-shell');
+    }
     ensureToastHost();
     installShortcuts();
     installNetworkStatus();
@@ -218,10 +240,6 @@
     window.alert = function(message) {
       window.TradeOSToast?.(message, 'info', 4200);
     };
-    updateShellVisibility();
-    const observer = new MutationObserver(updateShellVisibility);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
-    window.setInterval(updateShellVisibility, 1000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });

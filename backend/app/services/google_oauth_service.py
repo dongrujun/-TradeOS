@@ -186,10 +186,10 @@ class GoogleOAuthService:
     ) -> Dict[str, Any]:
         select_sql = text(
             """
-            SELECT id
-            FROM mail_accounts
+            SELECT TOP 1 id
+            FROM trade_mail_accounts
             WHERE email = :email
-            LIMIT 1
+            
             """
         )
 
@@ -198,7 +198,7 @@ class GoogleOAuthService:
         if row:
             update_sql = text(
                 """
-                UPDATE mail_accounts
+                UPDATE trade_mail_accounts
                 SET
                     account_name = :account_name,
                     status = 'active',
@@ -207,8 +207,8 @@ class GoogleOAuthService:
                     secure = 1,
                     google_refresh_token = :refresh_token,
                     google_access_token = :access_token,
-                    google_token_expiry = DATE_ADD(NOW(), INTERVAL :expires_in SECOND),
-                    updated_at = NOW()
+                    google_token_expiry = DATEADD(SECOND, :expires_in, GETDATE()),
+                    updated_at = GETDATE()
                 WHERE id = :id
                 """
             )
@@ -233,7 +233,7 @@ class GoogleOAuthService:
 
         insert_sql = text(
             """
-            INSERT INTO mail_accounts (
+            INSERT INTO trade_mail_accounts (
                 account_name,
                 email,
                 status,
@@ -259,9 +259,9 @@ class GoogleOAuthService:
                 1,
                 :refresh_token,
                 :access_token,
-                DATE_ADD(NOW(), INTERVAL :expires_in SECOND),
-                NOW(),
-                NOW()
+                DATEADD(SECOND, :expires_in, GETDATE()),
+                GETDATE(),
+                GETDATE()
             )
             """
         )
